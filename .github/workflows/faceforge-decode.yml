@@ -43,15 +43,27 @@ jobs:
           manifest=ET.parse(root/'AndroidManifest.xml').getroot()
           print('PACKAGE',manifest.attrib.get('package'))
           print('VERSION_NAME',manifest.attrib.get('{http://schemas.android.com/apk/res/android}versionName'))
-          for folder in ['values','values-ru','values-bg','values-es']:
+          for folder in ['values','values-ru','values-bg','values-es','values-en']:
               p=root/'res'/folder/'strings.xml'
               if p.exists():
                   tree=ET.parse(p)
                   items=tree.findall('.//string')
                   print('RESOURCE_FILE',p,'COUNT',len(items))
-                  if folder=='values-ru':
+                  if folder in ['values','values-ru']:
                       for item in items:
-                          print('RU_STRING',item.attrib.get('name',''),ET.tostring(item,encoding='unicode'))
+                          print(folder.upper()+'_STRING',item.attrib.get('name',''),ET.tostring(item,encoding='unicode'))
+          print('RUSSIAN_TEXT_SCAN')
+          scanned=0
+          for p in root.rglob('*'):
+              if p.is_file() and p.suffix.lower() in ['.xml','.smali','.json','.txt','.html','.js','.kt','.java']:
+                  try: data=p.read_text(errors='replace')
+                  except: continue
+                  if re.search(r'[А-Яа-яЁё]',data):
+                      scanned+=1
+                      matches=[line.strip() for line in data.splitlines() if re.search(r'[А-Яа-яЁё]',line)]
+                      print('CYRILLIC_FILE',p,'LINES',len(matches))
+                      for line in matches[:12]: print('CYRILLIC_LINE',line[:400])
+          print('FILES_WITH_CYRILLIC',scanned)
           print('OTHER_RUSSIAN_RESOURCE_FILES')
           for p in sorted((root/'res').glob('values-ru/*.xml')):
               if p.name!='strings.xml': print(p)
