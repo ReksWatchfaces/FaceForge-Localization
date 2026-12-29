@@ -58,12 +58,36 @@ def libre_batch(items, target):
 
 def translate_all(strings, target):
     result = {}
-    for idx, source in enumerate(strings):
-        safe, saved = protect(source)
-        translated = argostranslate.translate.translate(safe, "ru", target)
-        result[idx] = unprotect(translated, saved)
-        if (idx + 1) % 100 == 0:
-            print(f"{target}: translated {idx + 1}/{len(strings)} strings", flush=True)
+    batch_size = 24
+    batches = [list(enumerate(strings))[i:i+batch_size] for i in range(0, len(strings), batch_size)]
+    for completed, batch in enumerate(batches, 1):
+        protected = {}
+        parts = []
+        for idx, source in batch:
+            safe, tokens = protect(source)
+            protected[idx] = tokens
+            parts.append(f"FFLOC{idx:05d} {safe}")
+        combined = "\\n".join(parts)
+        translated = argostranslate.translate.translate(combined, "ru", target)
+        marker = re.compile(r"FFLOC(\\d{5})")
+        matches = list(marker.finditer(translated))
+        if len(matches) == len(batch):
+            for pos, match in enumerate(matches):
+                finish = matches[pos+1].start() if pos+1 < len(matches) else len(translated)
+                value = translated[match.end():finish].strip()
+                idx = int(match.group(1))
+                if value:
+                    result[idx] = unprotect(value, protected[idx])
+        # If the tokenizer altered a marker, retry only this batch phrase by phrase.
+        if any(idx not in result for idx, _ in batch):
+            for idx, source in batch:
+                if idx in result:
+                    continue
+                safe, tokens = protect(source)
+                value = argostranslate.translate.translate(safe, "ru", target)
+                result[idx] = unprotect(value, tokens)
+        if completed % 5 == 0:
+            print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
     if len(result) != len(strings) or any(not v for v in result.values()):
         raise RuntimeError(f"Incomplete {target} translation: {len(result)}/{len(strings)}")
     return result
