@@ -1,0 +1,56 @@
+name: FaceForge APK decode
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/faceforge-decode.yml'
+      - 'FaceForge_2.29_unprotected.apk'
+permissions:
+  contents: read
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify source APK
+        run: |
+          test -s FaceForge_2.29_unprotected.apk
+          sha256sum FaceForge_2.29_unprotected.apk | tee source-apk-sha256.txt
+          unzip -t FaceForge_2.29_unprotected.apk
+      - name: Decode with Apktool
+        run: |
+          curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar d -f FaceForge_2.29_unprotected.apk -o decoded
+          test -f decoded/AndroidManifest.xml
+      - name: Inventory Russian text and Android resources
+        run: |
+          python3 - <<'PY'
+          import pathlib,re,csv,xml.etree.ElementTree as ET
+          root=pathlib.Path('decoded')
+          rows=[]
+          for p in root.rglob('*.smali'):
+              for n,line in enumerate(p.read_text(errors='replace').splitlines(),1):
+                  m=re.search(r'^\s*const-string(?:/jumbo)?\s+[^,]+,\s*"(.*)"',line)
+                  if m and re.search(r'[А-Яа-яЁё]',m.group(1)):
+                      rows.append((str(p),n,m.group(1)))
+          with open('russian-smali-strings.csv','w',newline='',encoding='utf-8-sig') as f:
+              w=csv.writer(f);w.writerow(['smali_file','line','text']);w.writerows(rows)
+          print('Russian const-string entries:',len(rows))
+          for p in sorted((root/'res').glob('values*/strings.xml')):
+              print('STRING_RESOURCE_FILE',p)
+          manifest=ET.parse(root/'AndroidManifest.xml').getroot()
+          print('PACKAGE',manifest.attrib.get('{http://schemas.android.com/apk/res/android}versionName'))
+          PY
+      - name: Upload decoded sources and reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: faceforge-2.29-decoded
+          path: |
+            decoded/
+            russian-smali-strings.csv
+            source-apk-sha256.txt
+          retention-days: 7
