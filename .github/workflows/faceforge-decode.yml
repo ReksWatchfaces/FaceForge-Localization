@@ -99,13 +99,13 @@ jobs:
               print('APP_RU_TEXT',value[:500])
           smali_rows=[]
           smali_lit_re=re.compile(r'const-string(?:/jumbo)?\s+(\S+),\s+"(.*)"')
-          import codecs
+          import json
           for p in root.rglob('*.smali'):
               data=p.read_text(errors='replace')
               for n,line in enumerate(data.splitlines(),1):
                   m=smali_lit_re.search(line)
                   if not m: continue
-                  try: value=codecs.decode(m.group(2),'unicode_escape')
+                  try: value=json.loads('"'+m.group(2)+'"')
                   except Exception: value=m.group(2)
                   if re.search(r'[А-Яа-яЁё]',value):
                       smali_rows.append((str(p),n,m.group(1),m.group(2),value))
