@@ -129,6 +129,18 @@ jobs:
           apksigner verify --verbose --print-certs FaceForge-2.29-BG-EN-ES.apk
           aapt dump badging FaceForge-2.29-BG-EN-ES.apk | head -20
 
+      - name: Upload signed APK and translation review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-2.29-BG-EN-ES
+          path: |
+            FaceForge-2.29-BG-EN-ES.apk
+            faceforge-localization-review.csv
+            source-apk-sha256.txt
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Emulator install and launch smoke test
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -156,14 +168,3 @@ jobs:
             adb shell pidof ru.sheriff79.faceforge
             test -n "$(adb shell pidof ru.sheriff79.faceforge)"
 
-      - name: Upload localized APK and translation review
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: FaceForge-2.29-BG-EN-ES
-          path: |
-            FaceForge-2.29-BG-EN-ES.apk
-            faceforge-localization-review.csv
-            source-apk-sha256.txt
-            faceforge-logcat.txt
-          retention-days: 30
