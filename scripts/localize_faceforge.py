@@ -140,6 +140,17 @@ def main():
                 output.append(f"    move-result-object {reg}")
         path.write_text("\n".join(output) + "\n", encoding="utf-8")
     print(f"Patched {len(occurrences)} UI string occurrences across {len(by_path)} Smali files.", flush=True)
+    # Initialize the translator before any Activity/Compose UI is created.
+    app_files = list(root.glob("smali*/ru/sheriff79/faceforge/App.smali"))
+    if not app_files:
+        raise SystemExit("FaceForge Application class not found")
+    for app_file in app_files:
+        app_text = app_file.read_text(encoding="utf-8", errors="replace")
+        anchor = "    invoke-super {p0}, Landroid/app/Application;->onCreate()V"
+        if anchor not in app_text:
+            raise SystemExit(f"Could not locate Application.onCreate in {app_file}")
+        init = anchor + "\\n\\n    invoke-static {p0}, Lru/sheriff79/faceforge/LocaleTranslator;->initialize(Landroid/content/Context;)V"
+        app_file.write_text(app_text.replace(anchor, init, 1), encoding="utf-8")
     # Report all source/target strings for human review.
     with (root.parent / "faceforge-localization-review.csv").open("w", encoding="utf-8-sig", newline="") as f:
         import csv
