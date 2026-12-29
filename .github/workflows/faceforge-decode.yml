@@ -98,7 +98,7 @@ jobs:
           for value in unique[:300]:
               print('APP_RU_TEXT',value[:500])
           smali_rows=[]
-          smali_lit_re=re.compile(r'const-string(?:/jumbo)?\\s+(\\S+),\\s+"((?:\\\\.|[^"\\\\])*)"')
+          smali_lit_re=re.compile(r'const-string(?:/jumbo)?\s+(\S+),\s+"(.*)"')
           import codecs
           for p in root.rglob('*.smali'):
               data=p.read_text(errors='replace')
