@@ -149,7 +149,7 @@ def main():
         anchor = "    invoke-super {p0}, Landroid/app/Application;->onCreate()V"
         if anchor not in app_text:
             raise SystemExit(f"Could not locate Application.onCreate in {app_file}")
-        init = anchor + "\\n\\n    invoke-static {p0}, Lru/sheriff79/faceforge/LocaleTranslator;->initialize(Landroid/content/Context;)V"
+        init = anchor + "\n\n    invoke-static {p0}, Lru/sheriff79/faceforge/LocaleTranslator;->initialize(Landroid/content/Context;)V"
         app_file.write_text(app_text.replace(anchor, init, 1), encoding="utf-8")
     # Report all source/target strings for human review.
     with (root.parent / "faceforge-localization-review.csv").open("w", encoding="utf-8-sig", newline="") as f:
