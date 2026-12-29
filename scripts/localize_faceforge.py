@@ -71,7 +71,15 @@ def translate_all(strings, target):
         translated = argostranslate.translate.translate(combined, "ru", target)
         marker = re.compile(r"FFLOC(\d{5})")
         matches = list(marker.finditer(translated))
-        if len(matches) == len(batch):
+        expected = {idx for idx, _ in batch}
+        observed = [int(match.group(1)) for match in matches]
+        # Argos can occasionally rewrite marker digits. Accept a batch only if
+        # every marker is unique and belongs to this exact batch; otherwise
+        # retry each phrase independently instead of indexing an unknown key.
+        valid_markers = (len(matches) == len(batch)
+                         and len(set(observed)) == len(batch)
+                         and set(observed) == expected)
+        if valid_markers:
             for pos, match in enumerate(matches):
                 finish = matches[pos+1].start() if pos+1 < len(matches) else len(translated)
                 value = translated[match.end():finish].strip()
