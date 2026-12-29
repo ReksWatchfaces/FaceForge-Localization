@@ -26,6 +26,12 @@ jobs:
           curl -fL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
           java -jar apktool.jar d -f FaceForge_2.29_unprotected.apk -o decoded
           test -f decoded/AndroidManifest.xml
+      - name: Decompile DEX with JADX
+        run: |
+          curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o jadx.zip
+          unzip -q jadx.zip -d jadx
+          chmod +x jadx/bin/jadx
+          jadx/bin/jadx --no-res -d jadx-out FaceForge_2.29_unprotected.apk
       - name: Inventory Russian text and Android resources
         run: |
           python3 - <<'PY'
@@ -64,6 +70,16 @@ jobs:
                       print('CYRILLIC_FILE',p,'LINES',len(matches))
                       for line in matches[:12]: print('CYRILLIC_LINE',line[:400])
           print('FILES_WITH_CYRILLIC',scanned)
+          print('JADX_CYRILLIC_SCAN')
+          jcount=0
+          for p in pathlib.Path('jadx-out').rglob('*.java'):
+              data=p.read_text(errors='replace')
+              if re.search(r'[А-Яа-яЁё]',data):
+                  jcount+=1
+                  matches=[line.strip() for line in data.splitlines() if re.search(r'[А-Яа-яЁё]',line)]
+                  print('JADX_CYRILLIC_FILE',p,'LINES',len(matches))
+                  for line in matches[:20]: print('JADX_CYRILLIC_LINE',line[:400])
+          print('JADX_FILES_WITH_CYRILLIC',jcount)
           print('OTHER_RUSSIAN_RESOURCE_FILES')
           for p in sorted((root/'res').glob('values-ru/*.xml')):
               if p.name!='strings.xml': print(p)
