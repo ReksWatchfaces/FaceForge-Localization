@@ -4,11 +4,17 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Base64;
 import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.InputStream;
@@ -16,10 +22,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Properties;
 
-/** Runtime locale-aware lookup and first-launch welcome for FaceForge. */
+/** Runtime locale-aware lookup, national-flag frame and first-launch credit dialog. */
 public final class LocaleTranslator {
     private static volatile Context appContext;
     private static volatile Properties translations;
+    private static final int NAVY = Color.rgb(9, 29, 53);
+    private static final int PANEL = Color.rgb(8, 14, 22);
+    private static final int BLUE = Color.rgb(0, 105, 220);
 
     private LocaleTranslator() {}
 
@@ -27,13 +36,15 @@ public final class LocaleTranslator {
         if (context != null) appContext = context.getApplicationContext();
     }
 
+    private static String language() {
+        String code = Locale.getDefault().getLanguage();
+        return ("bg".equals(code) || "es".equals(code)) ? code : "en";
+    }
+
     public static String translate(String source) {
         if (source == null || source.length() == 0) return source;
-        String language = Locale.getDefault().getLanguage();
-        int column;
-        if ("bg".equals(language)) column = 0;
-        else if ("es".equals(language)) column = 2;
-        else column = 1;
+        String lang = language();
+        int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
         Properties map = load();
         if (map == null) return source;
         String key = Base64.encodeToString(source.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.NO_PADDING);
@@ -48,110 +59,107 @@ public final class LocaleTranslator {
         }
     }
 
-    /** Shows a branded, localized welcome dialog only once after installation. */
+    /** Adds a non-interactive flag-pattern frame around the full app window. */
+    public static void installHomeFlagFrame(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final String lang = language();
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> {
+            if (!(decor instanceof ViewGroup)) return;
+            ViewGroup root = (ViewGroup) decor;
+            if (root.findViewWithTag("faceforge-national-flag-frame") != null) return;
+            FlagFrame frame = new FlagFrame(activity, lang);
+            frame.setTag("faceforge-national-flag-frame");
+            frame.setClickable(false);
+            frame.setFocusable(false);
+            root.addView(frame, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        });
+    }
+
+    /** Shows the approved localized translator-credit dialog once after installation. */
     public static void showWelcome(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        Context context = activity;
-        SharedPreferences prefs = context.getSharedPreferences("faceforge_localization", Context.MODE_PRIVATE);
-        if (prefs.getBoolean("welcome_shown_v1", false)) return;
-        // Persist before showing to prevent duplicate dialogs on Activity recreation.
-        prefs.edit().putBoolean("welcome_shown_v1", true).apply();
+        SharedPreferences prefs = activity.getSharedPreferences("faceforge_localization", Context.MODE_PRIVATE);
+        if (prefs.getBoolean("welcome_shown_v2", false)) return;
+        prefs.edit().putBoolean("welcome_shown_v2", true).apply();
 
-        String language = Locale.getDefault().getLanguage();
-        String flag, title, message, credit, button;
-        int accent;
-        if ("bg".equals(language)) {
-            flag = "🇧🇬";
-            title = "Добре дошли във FaceForge!";
-            message = "Благодарим, че избрахте FaceForge. Приложението автоматично използва езика на вашето устройство. Приятно ползване!";
-            credit = "Тази програма беше преведена от Георги Захариев, България 🇧🇬";
-            button = "Започни";
-            accent = Color.rgb(0, 150, 90);
-        } else if ("es".equals(language)) {
-            flag = "🇪🇸";
-            title = "¡Bienvenido a FaceForge!";
-            message = "Gracias por elegir FaceForge. La aplicación utiliza automáticamente el idioma de tu dispositivo. ¡Que lo disfrutes!";
-            credit = "Esta aplicación fue traducida por Georgi Zahariev, Bulgaria 🇧🇬";
-            button = "Comenzar";
-            accent = Color.rgb(190, 35, 45);
-        } else {
-            flag = "🇬🇧";
-            title = "Welcome to FaceForge!";
-            message = "Thank you for choosing FaceForge. The app automatically uses your device language. Enjoy using it!";
-            credit = "This application was translated by Georgi Zahariev, Bulgaria 🇧🇬";
-            button = "Get started";
-            accent = Color.rgb(45, 95, 175);
-        }
+        String lang = language();
+        String flag = "bg".equals(lang) ? "🇧🇬" : ("es".equals(lang) ? "🇪🇸" : "🇬🇧");
+        String credit = "bg".equals(lang)
+            ? "Тази програма беше преведена от Георги Захариев, България 🇧🇬"
+            : ("es".equals(lang)
+                ? "Esta aplicación fue traducida por Georgi Zahariev, Bulgaria 🇧🇬"
+                : "This application was translated by Georgi Zahariev, Bulgaria 🇧🇬");
+        String ok = "bg".equals(lang) ? "OK" : "OK";
 
-        float density = context.getResources().getDisplayMetrics().density;
-        int pad = (int) (22 * density);
-        LinearLayout panel = new LinearLayout(context);
+        float d = activity.getResources().getDisplayMetrics().density;
+        int pad = (int)(18 * d);
+        LinearLayout panel = new LinearLayout(activity);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER_HORIZONTAL);
-        panel.setPadding(pad, pad, pad, pad);
-        GradientDrawable outline = new GradientDrawable();
-        outline.setColor(Color.rgb(250, 250, 250));
-        outline.setCornerRadius(18 * density);
-        outline.setStroke(Math.max(2, (int) (2 * density)), accent);
-        panel.setBackground(outline);
+        panel.setPadding((int)(3*d), (int)(3*d), (int)(3*d), (int)(3*d));
+        panel.setBackground(new FlagBorderDrawable(lang, 14*d, 5*d));
 
-        LinearLayout heading = new LinearLayout(context);
-        heading.setGravity(Gravity.CENTER);
-        heading.setOrientation(LinearLayout.HORIZONTAL);
-        TextView flagView = new TextView(context);
+        TextView header = new TextView(activity);
+        header.setText("FaceForge");
+        header.setTextColor(Color.WHITE);
+        header.setTextSize(23);
+        header.setTypeface(Typeface.DEFAULT, Typeface.BOLD_ITALIC);
+        header.setGravity(Gravity.CENTER);
+        header.setPadding(pad, (int)(8*d), pad, (int)(8*d));
+        GradientDrawable headerBg = new GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{Color.rgb(19, 62, 105), Color.rgb(7, 29, 53)});
+        headerBg.setCornerRadii(new float[]{12*d,12*d,12*d,12*d,0,0,0,0});
+        header.setBackground(headerBg);
+        panel.addView(header, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout body = new LinearLayout(activity);
+        body.setGravity(Gravity.CENTER_VERTICAL);
+        body.setOrientation(LinearLayout.HORIZONTAL);
+        body.setPadding(pad, (int)(18*d), pad, (int)(12*d));
+        body.setBackgroundColor(PANEL);
+
+        TextView flagView = new TextView(activity);
         flagView.setText(flag);
-        flagView.setTextSize(30);
-        flagView.setPadding(0, 0, (int) (12 * density), 0);
-        heading.addView(flagView, new LinearLayout.LayoutParams(-2, -2));
+        flagView.setTextSize(42);
+        body.addView(flagView, new LinearLayout.LayoutParams(-2, -2));
 
-        TextView titleView = new TextView(context);
-        titleView.setText(title);
-        titleView.setTextColor(Color.rgb(28, 35, 45));
-        titleView.setTextSize(20);
-        titleView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        heading.addView(titleView, new LinearLayout.LayoutParams(0, -2, 1));
-        panel.addView(heading);
+        TextView text = new TextView(activity);
+        text.setText(credit);
+        text.setTextColor(Color.WHITE);
+        text.setTextSize(17);
+        text.setPadding((int)(14*d), 0, 0, 0);
+        text.setGravity(Gravity.CENTER_VERTICAL);
+        body.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+        panel.addView(body, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView messageView = new TextView(context);
-        messageView.setText(message);
-        messageView.setTextColor(Color.rgb(45, 50, 58));
-        messageView.setTextSize(16);
-        messageView.setGravity(Gravity.CENTER);
-        messageView.setPadding(0, (int) (18 * density), 0, (int) (18 * density));
-        panel.addView(messageView);
-
-        TextView creditView = new TextView(context);
-        creditView.setText(credit);
-        creditView.setTextColor(Color.rgb(65, 70, 80));
-        creditView.setTextSize(14);
-        creditView.setGravity(Gravity.CENTER);
-        creditView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        creditView.setPadding(0, (int) (10 * density), 0, 0);
-        panel.addView(creditView);
+        View divider = new View(activity);
+        divider.setBackgroundColor(Color.rgb(65, 77, 91));
+        LinearLayout.LayoutParams dividerLp = new LinearLayout.LayoutParams(-1, Math.max(1,(int)d));
+        dividerLp.leftMargin = pad; dividerLp.rightMargin = pad;
+        panel.addView(divider, dividerLp);
 
         AlertDialog dialog = new AlertDialog.Builder(activity)
             .setView(panel)
-            .setPositiveButton(button, (d, which) -> d.dismiss())
+            .setPositiveButton(ok, (dlg, which) -> dlg.dismiss())
             .setCancelable(false)
             .create();
         dialog.setOnShowListener(ignored -> {
             if (dialog.getButton(AlertDialog.BUTTON_POSITIVE) != null) {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(accent);
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Color.WHITE);
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setBackgroundColor(BLUE);
             }
+            if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         });
         dialog.show();
     }
 
-    /** Localized replacement for the original "by Sheriff79" home-screen subtitle. */
     public static String authorCredit() {
-        String language = Locale.getDefault().getLanguage();
-        if ("bg".equals(language)) {
-            return "Тази програма беше преведена от Георги Захариев, България 🇧🇬";
-        }
-        if ("es".equals(language)) {
-            return "Esta aplicación fue traducida por Georgi Zahariev, Bulgaria 🇧🇬";
-        }
-        return "This application was translated by Georgi Zahariev, Bulgaria 🇧🇬";
+        String lang = language();
+        if ("bg".equals(lang)) return "Превод: Георги Захариев 🇧🇬";
+        if ("es".equals(lang)) return "Traducido por Georgi Zahariev 🇧🇬";
+        return "Translated by Georgi Zahariev 🇧🇬";
     }
 
     private static Properties load() {
@@ -164,11 +172,63 @@ public final class LocaleTranslator {
             if (context == null) return result;
             try (InputStream input = context.getAssets().open("faceforge-localization.properties")) {
                 result.load(input);
-            } catch (Exception ignored) {
-                // Preserve original strings if the optional localization asset is missing.
-            }
+            } catch (Exception ignored) {}
             translations = result;
             return result;
         }
+    }
+
+    /** Draws the actual national-flag motif continuously around all four screen edges. */
+    private static final class FlagFrame extends View {
+        private final String lang;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float density;
+        FlagFrame(Context c, String lang) { super(c); this.lang=lang; density=c.getResources().getDisplayMetrics().density; setWillNotDraw(false); }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float t = Math.max(5*density, getResources().getDisplayMetrics().density*7);
+            float w=getWidth(), h=getHeight();
+            drawBand(canvas,0,0,w,t,lang);
+            drawBand(canvas,0,h-t,w,h,lang);
+            drawBand(canvas,0,t,t,h-t,lang);
+            drawBand(canvas,w-t,t,w,h-t,lang);
+        }
+    }
+
+    private static void drawBand(Canvas c, float l, float top, float r, float b, String lang) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        float h=b-top, w=r-l;
+        if ("bg".equals(lang) || "es".equals(lang)) {
+            int[] colors = "bg".equals(lang)
+                ? new int[]{Color.WHITE, Color.rgb(0,150,80), Color.rgb(210,25,40)}
+                : new int[]{Color.rgb(190,20,35), Color.rgb(245,190,20), Color.rgb(190,20,35)};
+            float[] ratios = "bg".equals(lang) ? new float[]{1f/3,1f/3,1f/3} : new float[]{0.25f,0.5f,0.25f};
+            float y=top;
+            for(int i=0;i<3;i++){ float next=(i==2)?b:y+h*ratios[i]; p.setColor(colors[i]); c.drawRect(l,y,r,next,p); y=next; }
+        } else {
+            p.setColor(Color.rgb(15,35,105)); c.drawRect(l,top,r,b,p);
+            p.setColor(Color.WHITE); p.setStrokeWidth(Math.max(2,h*0.52f));
+            c.drawLine(l,top,r,b,p); c.drawLine(r,top,l,b,p);
+            p.setColor(Color.rgb(205,25,45)); p.setStrokeWidth(Math.max(1,h*0.22f));
+            c.drawLine(l,top,r,b,p); c.drawLine(r,top,l,b,p);
+            p.setColor(Color.WHITE); p.setStrokeWidth(Math.max(2,h*0.68f)); c.drawLine((l+r)/2,top,(l+r)/2,b,p);
+            c.drawLine(l,(top+b)/2,r,(top+b)/2,p);
+            p.setColor(Color.rgb(205,25,45)); p.setStrokeWidth(Math.max(1,h*0.32f)); c.drawLine((l+r)/2,top,(l+r)/2,b,p); c.drawLine(l,(top+b)/2,r,(top+b)/2,p);
+        }
+    }
+
+    private static final class FlagBorderDrawable extends android.graphics.drawable.Drawable {
+        private final String lang; private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG); private final float radius,stroke;
+        FlagBorderDrawable(String lang,float radius,float stroke){this.lang=lang;this.radius=radius;this.stroke=stroke;}
+        @Override public void draw(Canvas canvas) {
+            android.graphics.Rect b=getBounds(); float l=b.left,t=b.top,r=b.right,bt=b.bottom;
+            canvas.save(); canvas.clipRect(l,t,r,bt);
+            drawBand(canvas,l,t,r,t+stroke,lang); drawBand(canvas,l,bt-stroke,r,bt,lang);
+            drawBand(canvas,l,t+stroke,l+stroke,bt-stroke,lang); drawBand(canvas,r-stroke,t+stroke,r,bt-stroke,lang);
+            canvas.restore();
+        }
+        @Override public void setAlpha(int a){paint.setAlpha(a);}
+        @Override public void setColorFilter(android.graphics.ColorFilter f){paint.setColorFilter(f);}
+        @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
 }
