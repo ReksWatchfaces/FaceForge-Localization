@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 import argparse, base64, json, pathlib, re, time, xml.etree.ElementTree as ET
 import argostranslate.translate
+# Argos/Stanza legacy tokenizer checkpoints use the pre-2.6 PyTorch serialization format.
+# The models are fetched from the official Argos model index.
+import torch
+_torch_load = torch.load
+def _argos_legacy_torch_load(*args, **kwargs):
+    kwargs.setdefault("weights_only", False)
+    return _torch_load(*args, **kwargs)
+torch.load = _argos_legacy_torch_load
 
 LIBRE_ENDPOINTS = ("https://translate.lotigara.ru/translate", "https://lt.vern.cc/translate", "https://lt.psf.lt/translate", "https://translate.foxhaven.cyou/translate", "https://libretranslate.pussthecat.org/translate", "https://libretranslate.esmailelbob.xyz/translate", "https://translate.mentality.rip/translate", "https://translate.argosopentech.com/translate", "https://translate.terraprint.co/translate")
 LANGS = ("bg", "en", "es")
