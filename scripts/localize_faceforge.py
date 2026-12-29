@@ -222,8 +222,12 @@ def main():
             if not super_call:
                 raise SystemExit(f"Could not locate Activity onCreate super call in {activity_file}")
             insert_at = method_start.start() + super_call.end()
-            activity_text = activity_text[:insert_at] + "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->showWelcome(Landroid/app/Activity;)V" + activity_text[insert_at:]
+            calls = ("\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->installHomeFlagFrame(Landroid/app/Activity;)V"
+                     "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->showWelcome(Landroid/app/Activity;)V")
+            activity_text = activity_text[:insert_at] + calls + activity_text[insert_at:]
             activity_file.write_text(activity_text, encoding="utf-8")
+        elif "LocaleTranslator;->installHomeFlagFrame" not in activity_text:
+            raise SystemExit("Welcome dialog is already injected but home flag frame call is missing; refusing ambiguous patch")
 
     # Report all source/target strings for human review.
     with (root.parent / "faceforge-localization-review.csv").open("w", encoding="utf-8-sig", newline="") as f:
