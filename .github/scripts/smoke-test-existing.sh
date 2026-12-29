@@ -22,7 +22,8 @@ adb shell pm list packages >/dev/null
 adb logcat -c
 adb install -r "$APK"
 adb shell am force-stop "$PKG" || true
-adb shell am start -W -n "$PKG/.MainActivity"
+# Let Android resolve the launcher declared in the APK manifest.
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 30
 adb logcat -d -t 8000 > faceforge-logcat.txt
 if grep -E 'FATAL EXCEPTION|Process: ru\\.sheriff79\\.faceforge.*(died|crashed)|Fatal signal' faceforge-logcat.txt; then
