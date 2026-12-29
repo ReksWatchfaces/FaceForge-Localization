@@ -47,6 +47,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none
           disable-animations: false
           script: |
+            # Android may report sys.boot_completed before PackageManager is ready.
+            for attempt in $(seq 1 90); do
+              if adb shell service check package 2>/dev/null | grep -q "found"; then
+                break
+              fi
+              sleep 5
+            done
+            adb shell service check package | grep -q "found"
             adb install -r test-apk/FaceForge-2.29-BG-EN-ES.apk
             adb shell am start -n ru.sheriff79.faceforge/.MainActivity
             sleep 25
