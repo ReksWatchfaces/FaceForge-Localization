@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/**'
       - 'localization/**'
+      - '.github/scripts/smoke-test.sh'
       - '.github/workflows/faceforge-localize-build.yml'
 
 permissions:
