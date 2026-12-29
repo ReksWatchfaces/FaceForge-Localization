@@ -1,0 +1,67 @@
+name: Smoke test existing localized APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/smoke-test-existing-apk.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Download already-built APK artifact (no translation)
+        uses: dawidd6/action-download-artifact@v6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          run_id: 52505613156
+          name: FaceForge-2.29-BG-EN-ES
+          path: existing-artifact
+
+      - name: Locate and verify APK
+        run: |
+          APK="$(find existing-artifact -type f -name 'FaceForge-2.29-BG-EN-ES.apk' | head -1)"
+          test -n "$APK"
+          mkdir -p test-apk
+          cp "$APK" test-apk/FaceForge-2.29-BG-EN-ES.apk
+          echo "APK=test-apk/FaceForge-2.29-BG-EN-ES.apk" >> "$GITHUB_ENV"
+
+      - name: Install and launch existing APK
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none
+          disable-animations: false
+          script: |
+            adb install -r test-apk/FaceForge-2.29-BG-EN-ES.apk
+            adb shell am start -n ru.sheriff79.faceforge/.MainActivity
+            sleep 25
+            adb logcat -d -t 4000 > faceforge-logcat.txt
+            if grep -E 'FATAL EXCEPTION|Process: ru\\.sheriff79\\.faceforge.*(died|crashed)' faceforge-logcat.txt; then
+              echo "FaceForge startup crash detected"
+              exit 1
+            fi
+            test -n "$(adb shell pidof ru.sheriff79.faceforge)"
+
+      - name: Upload smoke-test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-existing-APK-smoke-test
+          path: faceforge-logcat.txt
+          if-no-files-found: ignore
+          retention-days: 30
