@@ -68,7 +68,7 @@ def translate_all(strings, target):
             protected[idx] = tokens
             parts.append(f"FFLOC{idx:05d} {safe}")
         combined = "\n".join(parts)
-        translated = argostranslate.translate.translate(combined, "ru", target)
+        # The installed models are ru->en and en->(bg|es), so translate in two hops.\n        intermediate = argostranslate.translate.translate(combined, "ru", "en")\n        translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
         marker = re.compile(r"FFLOC(\d{5})")
         matches = list(marker.finditer(translated))
         expected = {idx for idx, _ in batch}
@@ -92,7 +92,7 @@ def translate_all(strings, target):
                 if idx in result:
                     continue
                 safe, tokens = protect(source)
-                value = argostranslate.translate.translate(safe, "ru", target)
+                intermediate = argostranslate.translate.translate(safe, "ru", "en")\n                value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
                 result[idx] = unprotect(value, tokens)
         if completed % 5 == 0:
             print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
@@ -177,6 +177,21 @@ def main():
                 output.append(f"    move-result-object {reg}")
         path.write_text("\n".join(output) + "\n", encoding="utf-8")
     print(f"Patched {len(occurrences)} UI string occurrences across {len(by_path)} Smali files.", flush=True)
+    # Replace only the existing home-screen credit subtitle; the first-launch dialog stays untouched.
+    home_screen = root / "smali_classes2/ru/sheriff79/faceforge/ui/AiScreenKt.smali"
+    if not home_screen.exists():
+        raise SystemExit("AiScreenKt.smali not found; cannot replace home-screen author credit")
+    home_text = home_screen.read_text(encoding="utf-8", errors="replace")
+    old_credit = '    const-string v1, "by Sheriff79"'
+    new_credit = ('    invoke-static {}, Lru/sheriff79/faceforge/LocaleTranslator;->authorCredit()Ljava/lang/String;\\n'
+                  '    move-result-object v1')
+    if old_credit in home_text:
+        if home_text.count(old_credit) != 1:
+            raise SystemExit(f"Expected one by Sheriff79 label, found {home_text.count(old_credit)}")
+        home_text = home_text.replace(old_credit, new_credit, 1)
+        home_screen.write_text(home_text, encoding="utf-8")
+    elif "LocaleTranslator;->authorCredit()Ljava/lang/String;" not in home_text:
+        raise SystemExit("Original home-screen author credit was not found")
     # Initialize the translator before any Activity/Compose UI is created.
     app_files = list(root.glob("smali*/ru/sheriff79/faceforge/App.smali"))
     if not app_files:
