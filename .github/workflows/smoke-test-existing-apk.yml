@@ -48,29 +48,17 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none
           disable-animations: true
           script: |
-            set -euo pipefail
+            set -eu
             adb wait-for-device
-            for attempt in $(seq 1 120); do
-              state="$(adb get-state 2>/dev/null || true)"
-              boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              package_service="$(adb shell service check package 2>/dev/null || true)"
-              if [ "$state" = "device" ] && [ "$boot" = "1" ] && echo "$package_service" | grep -q "found"; then
-                break
-              fi
-              sleep 5
-            done
+            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && adb shell service check package 2>/dev/null | grep -q found; do sleep 5; done
             test "$(adb get-state)" = "device"
-            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
             adb shell pm path android
             adb install -r test-apk/FaceForge-2.29-BG-EN-ES.apk
             adb shell am start -W -n ru.sheriff79.faceforge/.MainActivity
             sleep 20
             adb shell pidof ru.sheriff79.faceforge
             adb logcat -d -t 6000 > faceforge-logcat.txt
-            if grep -E 'FATAL EXCEPTION|Process: ru\.sheriff79\.faceforge.*(died|crashed)' faceforge-logcat.txt; then
-              echo "FaceForge startup crash detected"
-              exit 1
-            fi
+            ! grep -Eq 'FATAL EXCEPTION|Process: ru\.sheriff79\.faceforge.*(died|crashed)' faceforge-logcat.txt
 
       - name: Upload smoke-test logs
         if: always()
