@@ -67,9 +67,9 @@ def translate_all(strings, target):
             safe, tokens = protect(source)
             protected[idx] = tokens
             parts.append(f"FFLOC{idx:05d} {safe}")
-        combined = "\\n".join(parts)
+        combined = "\n".join(parts)
         translated = argostranslate.translate.translate(combined, "ru", target)
-        marker = re.compile(r"FFLOC(\\d{5})")
+        marker = re.compile(r"FFLOC(\d{5})")
         matches = list(marker.finditer(translated))
         if len(matches) == len(batch):
             for pos, match in enumerate(matches):
