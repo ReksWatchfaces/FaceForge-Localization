@@ -183,7 +183,42 @@ jobs:
               done
             fi
             test "$package_ready" -eq 1
-            adb install -r FaceForge-2.29-BG-EN-ES.apk
+            # Verify the Android framework binder service is stable before install.
+            # A single successful pm probe can race with system_server startup.
+            framework_ready=0
+            for attempt in $(seq 1 24); do
+              if adb shell service check package 2>/dev/null | grep -q 'found'; then
+                framework_ready=1
+                break
+              fi
+              echo "Waiting for stable package binder service ($attempt/24)"
+              sleep 5
+            done
+            if [ "$framework_ready" -ne 1 ]; then
+              echo "Package binder service unavailable; restarting Android framework"
+              adb shell stop
+              sleep 5
+              adb shell start
+              for attempt in $(seq 1 36); do
+                if adb shell service check package 2>/dev/null | grep -q 'found' && adb shell pm list packages >/dev/null 2>&1; then
+                  framework_ready=1
+                  break
+                fi
+                sleep 5
+              done
+            fi
+            test "$framework_ready" -eq 1
+            install_ok=0
+            for attempt in $(seq 1 5); do
+              if adb install -r FaceForge-2.29-BG-EN-ES.apk; then
+                install_ok=1
+                break
+              fi
+              echo "ADB install failed ($attempt/5); waiting for PackageManager and retrying"
+              adb shell service check package || true
+              sleep 10
+            done
+            test "$install_ok" -eq 1
             adb shell am start -n ru.sheriff79.faceforge/.MainActivity
             sleep 25
             adb logcat -d -t 4000 > faceforge-logcat.txt
