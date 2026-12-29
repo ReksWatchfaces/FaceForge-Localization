@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import argparse, base64, concurrent.futures, json, pathlib, re, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
-ENDPOINT = "https://translate.google.com/translate_a/single"
+LIBRE_ENDPOINTS = ("https://translate.argosopentech.com/translate", "https://translate.terraprint.co/translate", "https://trans.zillyhuhn.com/translate")
 LANGS = ("bg", "en", "es")
 MARKER = re.compile(r"FFLOC(\d{5})\s*[:：]?\s*")
 LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
@@ -24,64 +24,43 @@ def unprotect(s, saved):
         s = s.replace(token, value)
     return s
 
-def google_batch(items, target):
-    lines = []
-    protected = {}
+def libre_batch(items, target):
+    prepared = []
+    saved = {}
     for idx, source in items:
-        safe, saved = protect(source)
-        protected[idx] = saved
-        lines.append(f"FFLOC{idx:05d}: {safe}")
-    q = "\n".join(lines)
-    params = urllib.parse.urlencode({"client":"gtx","sl":"ru","tl":target,"dt":"t","q":q})
-    req = urllib.request.Request(ENDPOINT+"?"+params, headers={"User-Agent":"Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=25) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    translated = "".join(part[0] for part in payload[0] if part and part[0])
-    matches = list(MARKER.finditer(translated))
-    out = {}
-    for pos, m in enumerate(matches):
-        end = matches[pos+1].start() if pos+1 < len(matches) else len(translated)
-        value = translated[m.end():end].strip()
-        idx = int(m.group(1))
-        if idx in protected and value:
-            out[idx] = unprotect(value, protected[idx])
-    if len(out) != len(items):
-        # Retry individually; never silently ship untranslated entries.
-        for idx, source in items:
-            if idx in out:
-                continue
-            safe, saved = protect(source)
-            p = urllib.parse.urlencode({"client":"gtx","sl":"ru","tl":target,"dt":"t","q":safe})
-            req = urllib.request.Request(ENDPOINT+"?"+p, headers={"User-Agent":"Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=25) as response:
-                data = json.loads(response.read().decode("utf-8"))
-            value = "".join(part[0] for part in data[0] if part and part[0]).strip()
-            out[idx] = unprotect(value, saved)
-    return out
+        safe, tokens = protect(source)
+        prepared.append(safe)
+        saved[idx] = tokens
+    last_error = None
+    for endpoint in LIBRE_ENDPOINTS:
+        try:
+            body = json.dumps({"q": prepared, "source": "ru", "target": target, "format": "text"}).encode("utf-8")
+            req = urllib.request.Request(endpoint, data=body, headers={"Content-Type":"application/json","User-Agent":"FaceForge-Localization/1.0"})
+            with urllib.request.urlopen(req, timeout=90) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            translated = payload.get("translatedText")
+            if not isinstance(translated, list) or len(translated) != len(items):
+                raise RuntimeError(f"Unexpected batch response from {endpoint}: {str(payload)[:300]}")
+            return {idx: unprotect(value, saved[idx]) for (idx, _), value in zip(items, translated)}
+        except Exception as exc:
+            last_error = exc
+            print(f"Translation mirror {endpoint} unavailable: {exc}", flush=True)
+    raise RuntimeError(f"All LibreTranslate mirrors failed for {target}: {last_error}")
 
 def translate_all(strings, target):
     result = {}
     indexed = list(enumerate(strings))
-    batches = [indexed[i:i+12] for i in range(0, len(indexed), 12)]
+    batches = [indexed[i:i+30] for i in range(0, len(indexed), 30)]
     for completed, batch in enumerate(batches, 1):
-        for attempt in range(5):
+        for attempt in range(4):
             try:
-                result.update(google_batch(batch, target))
+                result.update(libre_batch(batch, target))
                 break
-            except urllib.error.HTTPError as exc:
-                if exc.code == 429 and attempt < 4:
-                    delay = 15 * (attempt + 1)
-                    print(f"{target}: translation rate limited; waiting {delay}s", flush=True)
-                    time.sleep(delay)
-                elif attempt == 4:
-                    raise
-                else:
-                    time.sleep(3 * (attempt + 1))
             except Exception:
-                if attempt == 4:
+                if attempt == 3:
                     raise
-                time.sleep(3 * (attempt + 1))
-        if completed % 10 == 0:
+                time.sleep(10 * (attempt + 1))
+        if completed % 5 == 0:
             print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
         time.sleep(0.5)
     if len(result) != len(strings) or any(not v for v in result.values()):
