@@ -131,10 +131,12 @@ jobs:
       - name: Emulator install and launch smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 30
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio
+          disable-animations: true
           script: |
             adb install -r FaceForge-2.29-BG-EN-ES.apk
             adb shell am start -n ru.sheriff79.faceforge/.MainActivity
@@ -148,6 +150,7 @@ jobs:
             test -n "$(adb shell pidof ru.sheriff79.faceforge)"
 
       - name: Upload localized APK and translation review
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: FaceForge-2.29-BG-EN-ES
