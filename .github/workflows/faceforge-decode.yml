@@ -40,10 +40,21 @@ jobs:
           with open('russian-smali-strings.csv','w',newline='',encoding='utf-8-sig') as f:
               w=csv.writer(f);w.writerow(['smali_file','line','text']);w.writerows(rows)
           print('Russian const-string entries:',len(rows))
-          for p in sorted((root/'res').glob('values*/strings.xml')):
-              print('STRING_RESOURCE_FILE',p)
           manifest=ET.parse(root/'AndroidManifest.xml').getroot()
-          print('PACKAGE',manifest.attrib.get('{http://schemas.android.com/apk/res/android}versionName'))
+          print('PACKAGE',manifest.attrib.get('package'))
+          print('VERSION_NAME',manifest.attrib.get('{http://schemas.android.com/apk/res/android}versionName'))
+          for folder in ['values','values-ru','values-bg','values-es']:
+              p=root/'res'/folder/'strings.xml'
+              if p.exists():
+                  tree=ET.parse(p)
+                  items=tree.findall('.//string')
+                  print('RESOURCE_FILE',p,'COUNT',len(items))
+                  if folder=='values-ru':
+                      for item in items:
+                          print('RU_STRING',item.attrib.get('name',''),ET.tostring(item,encoding='unicode'))
+          print('OTHER_RUSSIAN_RESOURCE_FILES')
+          for p in sorted((root/'res').glob('values-ru/*.xml')):
+              if p.name!='strings.xml': print(p)
           PY
       - name: Upload decoded sources and reports
         uses: actions/upload-artifact@v4
