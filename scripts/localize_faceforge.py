@@ -136,7 +136,7 @@ def main():
             if n in line_numbers:
                 m = LITERAL.search(line)
                 reg = m.group(1)
-                output.append(f"    invoke-static {{{reg}}}, Lru/sheriff79/faceforge/LocaleTranslator;->translate(Ljava/lang/String;)Ljava/lang/String;")
+                output.append(f"    invoke-static/range {{{reg} .. {reg}}}, Lru/sheriff79/faceforge/LocaleTranslator;->translate(Ljava/lang/String;)Ljava/lang/String;")
                 output.append(f"    move-result-object {reg}")
         path.write_text("\n".join(output) + "\n", encoding="utf-8")
     print(f"Patched {len(occurrences)} UI string occurrences across {len(by_path)} Smali files.", flush=True)
