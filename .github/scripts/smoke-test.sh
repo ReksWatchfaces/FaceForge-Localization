@@ -3,7 +3,6 @@ set -Eeuo pipefail
 
 APK="FaceForge-2.29-BG-EN-ES.apk"
 PKG="ru.sheriff79.faceforge"
-ACTIVITY="$PKG/.MainActivity"
 
 test -s "$APK"
 adb wait-for-device
@@ -30,7 +29,8 @@ fi
 adb logcat -c
 adb install -r "$APK"
 adb shell am force-stop "$PKG" || true
-adb shell am start -W -n "$ACTIVITY"
+# Resolve the manifest-declared launcher activity instead of assuming its class name.
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
 sleep 30
 adb logcat -d -t 8000 > faceforge-logcat.txt
 
