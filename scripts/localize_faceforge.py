@@ -186,7 +186,7 @@ def main():
         raise SystemExit("AiScreenKt.smali not found; cannot replace home-screen author credit")
     home_text = home_screen.read_text(encoding="utf-8", errors="replace")
     old_credit = '    const-string v1, "by Sheriff79"'
-    new_credit = ('    invoke-static {}, Lru/sheriff79/faceforge/LocaleTranslator;->authorCredit()Ljava/lang/String;\\n'
+    new_credit = ('    invoke-static {}, Lru/sheriff79/faceforge/LocaleTranslator;->authorCredit()Ljava/lang/String;\n'
                   '    move-result-object v1')
     if old_credit in home_text:
         if home_text.count(old_credit) != 1:
