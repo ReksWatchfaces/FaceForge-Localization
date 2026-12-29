@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, base64, concurrent.futures, json, pathlib, re, time, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+import argparse, base64, concurrent.futures, json, pathlib, re, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
 ENDPOINT = "https://translate.googleapis.com/translate_a/single"
 LANGS = ("bg", "en", "es")
@@ -61,21 +61,29 @@ def google_batch(items, target):
 
 def translate_all(strings, target):
     result = {}
-    batches = [list(enumerate(strings))[i:i+8] for i in range(0, len(strings), 8)]
-    def task(batch):
-        for attempt in range(3):
+    indexed = list(enumerate(strings))
+    batches = [indexed[i:i+12] for i in range(0, len(indexed), 12)]
+    for completed, batch in enumerate(batches, 1):
+        for attempt in range(5):
             try:
-                return google_batch(batch, target)
-            except Exception:
-                if attempt == 2:
+                result.update(google_batch(batch, target))
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code == 429 and attempt < 4:
+                    delay = 15 * (attempt + 1)
+                    print(f"{target}: translation rate limited; waiting {delay}s", flush=True)
+                    time.sleep(delay)
+                elif attempt == 4:
                     raise
-                time.sleep(2 ** attempt)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
-        futures = [pool.submit(task, batch) for batch in batches]
-        for completed, future in enumerate(concurrent.futures.as_completed(futures), 1):
-            result.update(future.result())
-            if completed % 10 == 0:
-                print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
+                else:
+                    time.sleep(3 * (attempt + 1))
+            except Exception:
+                if attempt == 4:
+                    raise
+                time.sleep(3 * (attempt + 1))
+        if completed % 10 == 0:
+            print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
+        time.sleep(0.5)
     if len(result) != len(strings) or any(not v for v in result.values()):
         raise RuntimeError(f"Incomplete {target} translation: {len(result)}/{len(strings)}")
     return result
@@ -114,10 +122,24 @@ def main():
                 unique.add(value)
     strings = sorted(unique)
     print(f"UI Russian occurrences: {len(occurrences)}; unique strings: {len(strings)}", flush=True)
+    cache_path = root.parent / "faceforge-translations-cache.json"
+    try:
+        cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
+    except Exception:
+        cache = {}
     translations = {}
     for lang in LANGS:
-        print(f"Translating {len(strings)} strings to {lang}...", flush=True)
-        translations[lang] = translate_all(strings, lang)
+        known = cache.get(lang, {})
+        missing = [source for source in strings if not known.get(source)]
+        if missing:
+            print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
+            new_values = translate_all(missing, lang)
+            known.update({source: new_values[i] for i, source in enumerate(missing)})
+            cache[lang] = known
+            cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        else:
+            print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
+        translations[lang] = {i: known[source] for i, source in enumerate(strings)}
     # Runtime lookup uses ASCII-only Java Properties: base64(Russian)=base64(BG),base64(EN),base64(ES)
     assets = root / "assets"
     assets.mkdir(exist_ok=True)
