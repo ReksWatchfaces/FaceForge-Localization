@@ -102,13 +102,14 @@ def main():
         candidates = list(root.glob("smali*/ru/sheriff79/faceforge/ui"))
         if not candidates:
             raise SystemExit("FaceForge UI Smali directory not found")
+    # Search the complete FaceForge application namespace, not just the main
+    # Compose UI package. Dialogs, settings and secondary screens live elsewhere.
     targets = []
-    for base in root.glob("smali*/ru/sheriff79/faceforge/ui"):
+    for base in root.glob("smali*/ru/sheriff79/faceforge"):
         targets.extend(base.rglob("*.smali"))
-    for pattern in ("smali*/ru/sheriff79/faceforge/MainActivity.smali",
-                    "smali*/androidx/compose/ui/spatial/RectList.smali"):
-        for p in root.glob(pattern):
-            targets.append(p)
+    # A small number of Russian UI labels are emitted by Compose support code.
+    for p in root.glob("smali*/androidx/compose/ui/spatial/RectList.smali"):
+        targets.append(p)
     targets = sorted(set(targets))
     occurrences = []
     unique = set()
@@ -179,6 +180,25 @@ def main():
             raise SystemExit(f"Could not locate Application.onCreate in {app_file}")
         init = anchor + "\n\n    invoke-static {p0}, Lru/sheriff79/faceforge/LocaleTranslator;->initialize(Landroid/content/Context;)V"
         app_file.write_text(app_text.replace(anchor, init, 1), encoding="utf-8")
+    # Show a one-time welcome dialog on the first Activity launch after install.
+    activity_files = list(root.glob("smali*/ru/sheriff79/faceforge/MainActivity.smali"))
+    if not activity_files:
+        raise SystemExit("FaceForge MainActivity Smali file not found")
+    for activity_file in activity_files:
+        activity_text = activity_file.read_text(encoding="utf-8", errors="replace")
+        method_start = re.search(r"(?m)^\.method[^\n]* onCreate\(Landroid/os/Bundle;\)V\n", activity_text)
+        if not method_start:
+            raise SystemExit(f"MainActivity.onCreate(Bundle) not found in {activity_file}")
+        method_end = activity_text.find(".end method", method_start.end())
+        method = activity_text[method_start.start():method_end]
+        if "LocaleTranslator;->showWelcome" not in method:
+            super_call = re.search(r"(?m)^\s*invoke-super \{p0, p1\}, [^\n]*->onCreate\(Landroid/os/Bundle;\)V\s*$", method)
+            if not super_call:
+                raise SystemExit(f"Could not locate Activity onCreate super call in {activity_file}")
+            insert_at = method_start.start() + super_call.end()
+            activity_text = activity_text[:insert_at] + "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->showWelcome(Landroid/app/Activity;)V" + activity_text[insert_at:]
+            activity_file.write_text(activity_text, encoding="utf-8")
+
     # Report all source/target strings for human review.
     with (root.parent / "faceforge-localization-review.csv").open("w", encoding="utf-8-sig", newline="") as f:
         import csv
