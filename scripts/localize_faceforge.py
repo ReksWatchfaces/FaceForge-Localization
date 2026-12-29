@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import argparse, base64, json, pathlib, re, time, xml.etree.ElementTree as ET
+import argparse, base64, json, pathlib, re, time, urllib.request, xml.etree.ElementTree as ET
 import argostranslate.translate
 # Argos/Stanza legacy tokenizer checkpoints use the pre-2.6 PyTorch serialization format.
 # The models are fetched from the official Argos model index.
@@ -146,7 +146,8 @@ def main():
     translations = {}
     for lang in LANGS:
         known = cache.get(lang, {})
-        missing = [source for source in strings if not known.get(source)]
+        # Refresh Bulgarian only: previous cached translations need correction.
+        missing = strings if lang == "bg" else [source for source in strings if not known.get(source)]
         if missing:
             print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
             new_values = translate_all(missing, lang)
