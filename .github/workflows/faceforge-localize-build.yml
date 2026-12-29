@@ -1,0 +1,120 @@
+name: Build FaceForge 2.29 (BG-EN-ES)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/**'
+      - 'localization/**'
+      - '.github/workflows/faceforge-localize-build.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+
+      - name: Verify source APK
+        run: |
+          test -s FaceForge_2.29_unprotected.apk
+          unzip -t FaceForge_2.29_unprotected.apk
+          sha256sum FaceForge_2.29_unprotected.apk | tee source-apk-sha256.txt
+
+      - name: Decode original APK
+        run: |
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar d -f FaceForge_2.29_unprotected.apk -o decoded
+          test -f decoded/AndroidManifest.xml
+          test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
+
+      - name: Translate UI and patch locale-aware lookups
+        run: |
+          python3 scripts/localize_faceforge.py decoded
+
+      - name: Compile runtime locale helper
+        run: |
+          mkdir -p helper-classes helper-dex
+          javac -source 8 -target 8 \
+            -classpath "$ANDROID_HOME/platforms/android-35/android.jar" \
+            -d helper-classes localization/LocaleTranslator.java
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 \
+            --lib "$ANDROID_HOME/platforms/android-35/android.jar" \
+            --output helper-dex helper-classes/ru/sheriff79/faceforge/LocaleTranslator.class
+          test -s helper-dex/classes.dex
+
+      - name: Build unsigned APK and add locale helper DEX
+        run: |
+          java -jar apktool.jar b decoded -o FaceForge-2.29-unsigned.apk --use-aapt2
+          mkdir -p dex-extra
+          cp helper-dex/classes.dex dex-extra/classes4.dex
+          (cd dex-extra && zip -q ../FaceForge-2.29-unsigned.apk classes4.dex)
+          unzip -l FaceForge-2.29-unsigned.apk | grep 'classes4.dex'
+
+      - name: Align and sign APK
+        run: |
+          keytool -genkeypair -v \
+            -keystore faceforge-localization.jks \
+            -storepass "FaceForge-Localization-2026" \
+            -keypass "FaceForge-Localization-2026" \
+            -alias faceforge-localization \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=FaceForge Localization, OU=Community, O=ReksWatchfaces, C=BG"
+          zipalign -f -p 4 FaceForge-2.29-unsigned.apk FaceForge-2.29-aligned.apk
+          apksigner sign \
+            --ks faceforge-localization.jks \
+            --ks-key-alias faceforge-localization \
+            --ks-pass pass:FaceForge-Localization-2026 \
+            --key-pass pass:FaceForge-Localization-2026 \
+            --out FaceForge-2.29-BG-EN-ES.apk FaceForge-2.29-aligned.apk
+          apksigner verify --verbose --print-certs FaceForge-2.29-BG-EN-ES.apk
+          aapt dump badging FaceForge-2.29-BG-EN-ES.apk | head -20
+
+      - name: Emulator install and launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install -r FaceForge-2.29-BG-EN-ES.apk
+            adb shell am start -n ru.sheriff79.faceforge/.MainActivity
+            sleep 25
+            adb logcat -d -t 4000 > faceforge-logcat.txt
+            if grep -E 'FATAL EXCEPTION|Process: ru\.sheriff79\.faceforge.*(died|crashed)' faceforge-logcat.txt; then
+              echo "FaceForge startup crash detected"
+              exit 1
+            fi
+            adb shell pidof ru.sheriff79.faceforge
+            test -n "$(adb shell pidof ru.sheriff79.faceforge)"
+
+      - name: Upload localized APK and translation review
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-2.29-BG-EN-ES
+          path: |
+            FaceForge-2.29-BG-EN-ES.apk
+            faceforge-localization-review.csv
+            source-apk-sha256.txt
+            faceforge-logcat.txt
+          retention-days: 30
