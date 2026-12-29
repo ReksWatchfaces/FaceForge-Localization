@@ -54,6 +54,8 @@ public final class LocaleTranslator {
         Context context = activity;
         SharedPreferences prefs = context.getSharedPreferences("faceforge_localization", Context.MODE_PRIVATE);
         if (prefs.getBoolean("welcome_shown_v1", false)) return;
+        // Persist before showing to prevent duplicate dialogs on Activity recreation.
+        prefs.edit().putBoolean("welcome_shown_v1", true).apply();
 
         String language = Locale.getDefault().getLanguage();
         String flag, title, message, credit, button;
@@ -137,7 +139,6 @@ public final class LocaleTranslator {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(accent);
             }
         });
-        dialog.setOnDismissListener(ignored -> prefs.edit().putBoolean("welcome_shown_v1", true).apply());
         dialog.show();
     }
 
