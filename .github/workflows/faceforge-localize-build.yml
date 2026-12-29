@@ -151,12 +151,38 @@ jobs:
           arch: x86_64
           profile: pixel_2
           cores: 2
-          ram-size: 2048M
-          heap-size: 512M
+          ram-size: 3072M
+          heap-size: 768M
           emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none
           disable-animations: false
           script: |
+            adb wait-for-device
+            # The emulator can report boot completion before PackageManager is ready.
+            # Probe the package service and recover the framework once if it is unavailable.
+            package_ready=0
+            for attempt in $(seq 1 30); do
+              if adb shell pm list packages >/dev/null 2>&1; then
+                package_ready=1
+                break
+              fi
+              echo "Waiting for Android PackageManager ($attempt/30)"
+              sleep 5
+            done
+            if [ "$package_ready" -ne 1 ]; then
+              echo "PackageManager did not become available; rebooting emulator once"
+              adb reboot
+              adb wait-for-device
+              for attempt in $(seq 1 60); do
+                booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')"
+                if [ "$booted" = "1" ] && adb shell pm list packages >/dev/null 2>&1; then
+                  package_ready=1
+                  break
+                fi
+                sleep 5
+              done
+            fi
+            test "$package_ready" -eq 1
             adb install -r FaceForge-2.29-BG-EN-ES.apk
             adb shell am start -n ru.sheriff79.faceforge/.MainActivity
             sleep 25
