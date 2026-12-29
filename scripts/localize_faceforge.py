@@ -68,7 +68,9 @@ def translate_all(strings, target):
             protected[idx] = tokens
             parts.append(f"FFLOC{idx:05d} {safe}")
         combined = "\n".join(parts)
-        # The installed models are ru->en and en->(bg|es), so translate in two hops.\n        intermediate = argostranslate.translate.translate(combined, "ru", "en")\n        translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
+        # The installed models are ru->en and en->(bg|es), so translate in two hops.
+        intermediate = argostranslate.translate.translate(combined, "ru", "en")
+        translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
         marker = re.compile(r"FFLOC(\d{5})")
         matches = list(marker.finditer(translated))
         expected = {idx for idx, _ in batch}
@@ -92,7 +94,8 @@ def translate_all(strings, target):
                 if idx in result:
                     continue
                 safe, tokens = protect(source)
-                intermediate = argostranslate.translate.translate(safe, "ru", "en")\n                value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
+                intermediate = argostranslate.translate.translate(safe, "ru", "en")
+                value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
                 result[idx] = unprotect(value, tokens)
         if completed % 5 == 0:
             print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
