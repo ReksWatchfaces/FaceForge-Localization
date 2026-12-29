@@ -52,9 +52,22 @@ jobs:
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
 
+      - name: Restore translation cache
+        uses: actions/cache/restore@v4
+        with:
+          path: faceforge-translations-cache.json
+          key: faceforge-translations-v1-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}
+
       - name: Translate UI and patch locale-aware lookups
         run: |
           python3 scripts/localize_faceforge.py decoded
+
+      - name: Save translation cache
+        if: always() && hashFiles('faceforge-translations-cache.json') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: faceforge-translations-cache.json
+          key: faceforge-translations-v1-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}
 
       - name: Compile runtime locale helper
         run: |
