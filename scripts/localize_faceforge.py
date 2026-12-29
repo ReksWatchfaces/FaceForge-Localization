@@ -6,7 +6,7 @@ import argostranslate.translate
 import torch
 _torch_load = torch.load
 def _argos_legacy_torch_load(*args, **kwargs):
-    kwargs.setdefault("weights_only", False)
+    kwargs["weights_only"] = False
     return _torch_load(*args, **kwargs)
 torch.load = _argos_legacy_torch_load
 
