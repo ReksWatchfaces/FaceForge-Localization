@@ -68,6 +68,14 @@ def translate_all(strings, target):
             protected[idx] = tokens
             parts.append(f"FFLOC{idx:05d} {safe}")
         combined = "\n".join(parts)
+        if target == "bg":
+            try:
+                result.update(libre_batch(batch, target))
+                if completed % 5 == 0:
+                    print(f"{target}: direct translation completed {completed}/{len(batches)} batches", flush=True)
+                continue
+            except Exception as exc:
+                print(f"Direct RU->BG batch {completed} unavailable; using offline fallback: {exc}", flush=True)
         # The installed models are ru->en and en->(bg|es), so translate in two hops.
         intermediate = argostranslate.translate.translate(combined, "ru", "en")
         translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
