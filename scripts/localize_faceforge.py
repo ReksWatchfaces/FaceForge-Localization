@@ -34,7 +34,7 @@ def google_batch(items, target):
     q = "\n".join(lines)
     params = urllib.parse.urlencode({"client":"gtx","sl":"ru","tl":target,"dt":"t","q":q})
     req = urllib.request.Request(ENDPOINT+"?"+params, headers={"User-Agent":"Mozilla/5.0"})
-    with urllib.request.urlopen(req, timeout=45) as response:
+    with urllib.request.urlopen(req, timeout=25) as response:
         payload = json.loads(response.read().decode("utf-8"))
     translated = "".join(part[0] for part in payload[0] if part and part[0])
     matches = list(MARKER.finditer(translated))
@@ -53,7 +53,7 @@ def google_batch(items, target):
             safe, saved = protect(source)
             p = urllib.parse.urlencode({"client":"gtx","sl":"ru","tl":target,"dt":"t","q":safe})
             req = urllib.request.Request(ENDPOINT+"?"+p, headers={"User-Agent":"Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=45) as response:
+            with urllib.request.urlopen(req, timeout=25) as response:
                 data = json.loads(response.read().decode("utf-8"))
             value = "".join(part[0] for part in data[0] if part and part[0]).strip()
             out[idx] = unprotect(value, saved)
@@ -61,7 +61,7 @@ def google_batch(items, target):
 
 def translate_all(strings, target):
     result = {}
-    batches = [list(enumerate(strings))[i:i+8] for i in range(0, len(strings), 8)]
+    batches = [list(enumerate(strings))[i:i+20] for i in range(0, len(strings), 20)]
     def task(batch):
         for attempt in range(5):
             try:
@@ -70,10 +70,12 @@ def translate_all(strings, target):
                 if attempt == 4:
                     raise
                 time.sleep(2 ** attempt)
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         futures = [pool.submit(task, batch) for batch in batches]
-        for future in concurrent.futures.as_completed(futures):
+        for completed, future in enumerate(concurrent.futures.as_completed(futures), 1):
             result.update(future.result())
+            if completed % 10 == 0:
+                print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
     if len(result) != len(strings) or any(not v for v in result.values()):
         raise RuntimeError(f"Incomplete {target} translation: {len(result)}/{len(strings)}")
     return result
