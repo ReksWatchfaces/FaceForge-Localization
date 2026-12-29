@@ -61,13 +61,13 @@ def google_batch(items, target):
 
 def translate_all(strings, target):
     result = {}
-    batches = [list(enumerate(strings))[i:i+20] for i in range(0, len(strings), 20)]
+    batches = [list(enumerate(strings))[i:i+8] for i in range(0, len(strings), 8)]
     def task(batch):
-        for attempt in range(5):
+        for attempt in range(3):
             try:
                 return google_batch(batch, target)
             except Exception:
-                if attempt == 4:
+                if attempt == 2:
                     raise
                 time.sleep(2 ** attempt)
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
