@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-import argparse, base64, concurrent.futures, json, pathlib, re, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+import argparse, base64, json, pathlib, re, time, xml.etree.ElementTree as ET
+import argostranslate.translate
 
 LIBRE_ENDPOINTS = ("https://translate.lotigara.ru/translate", "https://lt.vern.cc/translate", "https://lt.psf.lt/translate", "https://translate.foxhaven.cyou/translate", "https://libretranslate.pussthecat.org/translate", "https://libretranslate.esmailelbob.xyz/translate", "https://translate.mentality.rip/translate", "https://translate.argosopentech.com/translate", "https://translate.terraprint.co/translate")
 LANGS = ("bg", "en", "es")
@@ -49,20 +50,12 @@ def libre_batch(items, target):
 
 def translate_all(strings, target):
     result = {}
-    indexed = list(enumerate(strings))
-    batches = [indexed[i:i+30] for i in range(0, len(indexed), 30)]
-    for completed, batch in enumerate(batches, 1):
-        for attempt in range(4):
-            try:
-                result.update(libre_batch(batch, target))
-                break
-            except Exception:
-                if attempt == 3:
-                    raise
-                time.sleep(10 * (attempt + 1))
-        if completed % 5 == 0:
-            print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
-        time.sleep(0.5)
+    for idx, source in enumerate(strings):
+        safe, saved = protect(source)
+        translated = argostranslate.translate.translate(safe, "ru", target)
+        result[idx] = unprotect(translated, saved)
+        if (idx + 1) % 100 == 0:
+            print(f"{target}: translated {idx + 1}/{len(strings)} strings", flush=True)
     if len(result) != len(strings) or any(not v for v in result.values()):
         raise RuntimeError(f"Incomplete {target} translation: {len(result)}/{len(strings)}")
     return result
