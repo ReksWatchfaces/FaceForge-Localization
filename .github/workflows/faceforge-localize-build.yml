@@ -111,10 +111,11 @@ jobs:
 
       - name: Align and sign APK
         run: |
+          KEYSTORE_PASS="$(openssl rand -hex 24)"
           keytool -genkeypair -v \
             -keystore faceforge-localization.jks \
-            -storepass "FaceForge-Localization-2026" \
-            -keypass "FaceForge-Localization-2026" \
+            -storepass "$KEYSTORE_PASS" \
+            -keypass "$KEYSTORE_PASS" \
             -alias faceforge-localization \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=FaceForge Localization, OU=Community, O=ReksWatchfaces, C=BG"
@@ -122,8 +123,8 @@ jobs:
           apksigner sign \
             --ks faceforge-localization.jks \
             --ks-key-alias faceforge-localization \
-            --ks-pass pass:FaceForge-Localization-2026 \
-            --key-pass pass:FaceForge-Localization-2026 \
+            --ks-pass "pass:$KEYSTORE_PASS" \
+            --key-pass "pass:$KEYSTORE_PASS" \
             --out FaceForge-2.29-BG-EN-ES.apk FaceForge-2.29-aligned.apk
           apksigner verify --verbose --print-certs FaceForge-2.29-BG-EN-ES.apk
           aapt dump badging FaceForge-2.29-BG-EN-ES.apk | head -20
@@ -142,7 +143,7 @@ jobs:
           heap-size: 512M
           emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none
-          disable-animations: true
+          disable-animations: false
           script: |
             adb install -r FaceForge-2.29-BG-EN-ES.apk
             adb shell am start -n ru.sheriff79.faceforge/.MainActivity
