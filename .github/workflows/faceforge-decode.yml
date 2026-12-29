@@ -97,11 +97,26 @@ jobs:
           print('APP_RUSSIAN_UNIQUE_STRINGS',len(unique))
           for value in unique[:300]:
               print('APP_RU_TEXT',value[:500])
-          smali_escapes=0
+          smali_rows=[]
+          smali_lit_re=re.compile(r'const-string(?:/jumbo)?\\s+(\\S+),\\s+"((?:\\\\.|[^"\\\\])*)"')
+          import codecs
           for p in root.rglob('*.smali'):
               data=p.read_text(errors='replace')
-              if re.search(r'\\\\u04[0-9a-fA-F]{2}',data): smali_escapes+=1
-          print('SMALI_FILES_WITH_CYRILLIC_ESCAPES',smali_escapes)
+              for n,line in enumerate(data.splitlines(),1):
+                  m=smali_lit_re.search(line)
+                  if not m: continue
+                  try: value=codecs.decode(m.group(2),'unicode_escape')
+                  except Exception: value=m.group(2)
+                  if re.search(r'[А-Яа-яЁё]',value):
+                      smali_rows.append((str(p),n,m.group(1),m.group(2),value))
+          with open('russian-smali-strings.csv','w',newline='',encoding='utf-8-sig') as f:
+              w=csv.writer(f);w.writerow(['smali_file','line','register','escaped_literal','russian_text']);w.writerows(smali_rows)
+          unique_smali=sorted(set(x[4] for x in smali_rows))
+          with open('russian-translation-template.csv','w',newline='',encoding='utf-8-sig') as f:
+              w=csv.writer(f);w.writerow(['russian','bulgarian','english','spanish'])
+              for value in unique_smali: w.writerow([value,'','',''])
+          print('SMALI_RUSSIAN_STRING_OCCURRENCES',len(smali_rows))
+          print('SMALI_RUSSIAN_UNIQUE_STRINGS',len(unique_smali))
           print('OTHER_RUSSIAN_RESOURCE_FILES')
           for p in sorted((root/'res').glob('values-ru/*.xml')):
               if p.name!='strings.xml': print(p)
@@ -113,5 +128,6 @@ jobs:
           path: |
             decoded/
             russian-smali-strings.csv
+            russian-translation-template.csv
             source-apk-sha256.txt
           retention-days: 7
