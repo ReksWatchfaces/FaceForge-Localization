@@ -36,7 +36,7 @@ public final class LocaleTranslator {
         else column = 1;
         Properties map = load();
         if (map == null) return source;
-        String key = Base64.encodeToString(source.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+        String key = Base64.encodeToString(source.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.NO_PADDING);
         String packed = map.getProperty(key);
         if (packed == null) return source;
         String[] values = packed.split(",", -1);

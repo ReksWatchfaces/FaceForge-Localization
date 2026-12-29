@@ -161,7 +161,7 @@ def main():
     assets.mkdir(exist_ok=True)
     with (assets / "faceforge-localization.properties").open("w", encoding="ascii", newline="\n") as f:
         for i, source in enumerate(strings):
-            key = base64.b64encode(source.encode("utf-8")).decode("ascii")
+            key = base64.b64encode(source.encode("utf-8")).decode("ascii").rstrip("=")
             vals = [base64.b64encode(translations[lang][i].encode("utf-8")).decode("ascii") for lang in LANGS]
             f.write(key + "=" + ",".join(vals) + "\n")
     # Patch only user-interface string constants. Internal model/data strings are left untouched.
