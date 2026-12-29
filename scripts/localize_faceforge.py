@@ -155,7 +155,7 @@ def main():
     for lang in LANGS:
         known = cache.get(lang, {})
         # Refresh Bulgarian only: previous cached translations need correction.
-        missing = strings if lang == "bg" else [source for source in strings if not known.get(source)]
+        missing = [source for source in strings if not known.get(source)]
         if missing:
             print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
             new_values = translate_all(missing, lang)
