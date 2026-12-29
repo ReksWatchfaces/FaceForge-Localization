@@ -142,6 +142,18 @@ public final class LocaleTranslator {
         dialog.show();
     }
 
+    /** Localized replacement for the original "by Sheriff79" home-screen subtitle. */
+    public static String authorCredit() {
+        String language = Locale.getDefault().getLanguage();
+        if ("bg".equals(language)) {
+            return "Тази програма беше преведена от Георги Захариев, България 🇧🇬";
+        }
+        if ("es".equals(language)) {
+            return "Esta aplicación fue traducida por Georgi Zahariev, Bulgaria 🇧🇬";
+        }
+        return "This application was translated by Georgi Zahariev, England 🏴";
+    }
+
     private static Properties load() {
         Properties cached = translations;
         if (cached != null) return cached;
