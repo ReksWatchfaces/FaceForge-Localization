@@ -31,7 +31,7 @@ jobs:
           curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.2/jadx-1.5.2.zip -o jadx.zip
           unzip -q jadx.zip -d jadx
           chmod +x jadx/bin/jadx
-          jadx/bin/jadx --no-res -d jadx-out FaceForge_2.29_unprotected.apk
+          jadx/bin/jadx --no-res --show-bad-code -d jadx-out FaceForge_2.29_unprotected.apk || test -d jadx-out
       - name: Inventory Russian text and Android resources
         run: |
           python3 - <<'PY'
