@@ -91,7 +91,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: faceforge-translations-cache.json
-          key: faceforge-translations-v1-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}
+          key: faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
 
       - name: Compile runtime locale helper
         run: |
