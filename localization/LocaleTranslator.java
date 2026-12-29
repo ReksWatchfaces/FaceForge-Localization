@@ -151,7 +151,7 @@ public final class LocaleTranslator {
         if ("es".equals(language)) {
             return "Esta aplicación fue traducida por Georgi Zahariev, Bulgaria 🇧🇬";
         }
-        return "This application was translated by Georgi Zahariev, England 🏴";
+        return "This application was translated by Georgi Zahariev, Bulgaria 🇧🇬";
     }
 
     private static Properties load() {
