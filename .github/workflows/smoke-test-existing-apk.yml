@@ -19,7 +19,7 @@ jobs:
         uses: dawidd6/action-download-artifact@v6
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          run_id: 52505613156
+          run_id: 52581628232
           name: FaceForge-2.29-BG-EN-ES
           path: existing-artifact
 
@@ -47,18 +47,7 @@ jobs:
           emulator-boot-timeout: 1200
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none
           disable-animations: true
-          script: |
-            set -eu
-            adb wait-for-device
-            until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && adb shell service check package 2>/dev/null | grep -q found; do sleep 5; done
-            test "$(adb get-state)" = "device"
-            adb shell pm path android
-            adb install -r test-apk/FaceForge-2.29-BG-EN-ES.apk
-            adb shell am start -W -n ru.sheriff79.faceforge/.MainActivity
-            sleep 20
-            adb shell pidof ru.sheriff79.faceforge
-            adb logcat -d -t 6000 > faceforge-logcat.txt
-            ! grep -Eq 'FATAL EXCEPTION|Process: ru\.sheriff79\.faceforge.*(died|crashed)' faceforge-logcat.txt
+          script: bash .github/scripts/smoke-test-existing.sh
 
       - name: Upload smoke-test logs
         if: always()
