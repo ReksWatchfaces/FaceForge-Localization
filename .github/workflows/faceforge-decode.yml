@@ -80,6 +80,28 @@ jobs:
                   print('JADX_CYRILLIC_FILE',p,'LINES',len(matches))
                   for line in matches[:20]: print('JADX_CYRILLIC_LINE',line[:400])
           print('JADX_FILES_WITH_CYRILLIC',jcount)
+          import csv
+          java_rows=[]
+          lit_re=re.compile(r'"(?:\\\\.|[^"\\\\])*"')
+          for p in pathlib.Path('jadx-out/sources/ru/sheriff79/faceforge').rglob('*.java'):
+              data=p.read_text(errors='replace')
+              for n,line in enumerate(data.splitlines(),1):
+                  for match in lit_re.finditer(line):
+                      literal=match.group(0)
+                      if re.search(r'[А-Яа-яЁё]',literal):
+                          java_rows.append((str(p),n,literal[1:-1]))
+          with open('russian-java-strings.csv','w',newline='',encoding='utf-8-sig') as f:
+              w=csv.writer(f);w.writerow(['java_file','line','text']);w.writerows(java_rows)
+          unique=sorted(set(x[2] for x in java_rows))
+          print('APP_RUSSIAN_STRING_OCCURRENCES',len(java_rows))
+          print('APP_RUSSIAN_UNIQUE_STRINGS',len(unique))
+          for value in unique[:300]:
+              print('APP_RU_TEXT',value[:500])
+          smali_escapes=0
+          for p in root.rglob('*.smali'):
+              data=p.read_text(errors='replace')
+              if re.search(r'\\\\u04[0-9a-fA-F]{2}',data): smali_escapes+=1
+          print('SMALI_FILES_WITH_CYRILLIC_ESCAPES',smali_escapes)
           print('OTHER_RUSSIAN_RESOURCE_FILES')
           for p in sorted((root/'res').glob('values-ru/*.xml')):
               if p.name!='strings.xml': print(p)
