@@ -54,15 +54,15 @@ public final class LocaleTranslator {
         String title, message, button;
         if ("bg".equals(language)) {
             title = "Добре дошли във FaceForge!";
-            message = "Благодарим, че избрахте FaceForge. Приложението автоматично използва езика на вашето устройство. Приятно ползване!";
+            message = "Благодарим, че избрахте FaceForge. Приложението автоматично използва езика на вашето устройство. Приятно ползване!\\n\\nТази програма беше преведена от Георги Захариев, България 🇧🇬";
             button = "Започни";
         } else if ("es".equals(language)) {
             title = "¡Bienvenido a FaceForge!";
-            message = "Gracias por elegir FaceForge. La aplicación utiliza automáticamente el idioma de tu dispositivo. ¡Que lo disfrutes!";
+            message = "Gracias por elegir FaceForge. La aplicación utiliza automáticamente el idioma de tu dispositivo. ¡Que lo disfrutes!\\n\\nEsta aplicación fue traducida por Georgi Zahariev, Bulgaria 🇧🇬";
             button = "Comenzar";
         } else {
             title = "Welcome to FaceForge!";
-            message = "Thank you for choosing FaceForge. The app automatically uses your device language. Enjoy using it!";
+            message = "Thank you for choosing FaceForge. The app automatically uses your device language. Enjoy using it!\\n\\nThis application was translated by Georgi Zahariev, Bulgaria 🇧🇬";
             button = "Get started";
         }
         new AlertDialog.Builder(activity)
