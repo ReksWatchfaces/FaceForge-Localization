@@ -30,40 +30,47 @@ jobs:
           mkdir -p test-apk
           cp "$APK" test-apk/FaceForge-2.29-BG-EN-ES.apk
           echo "APK=test-apk/FaceForge-2.29-BG-EN-ES.apk" >> "$GITHUB_ENV"
+          sha256sum test-apk/FaceForge-2.29-BG-EN-ES.apk
 
       - name: Install and launch existing APK
         uses: reactivecircus/android-emulator-runner@v2
         env:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
-          api-level: 30
+          api-level: 28
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          cores: 2
-          ram-size: 2048M
-          heap-size: 512M
+          cores: 4
+          ram-size: 4096M
+          heap-size: 1024M
           emulator-boot-timeout: 1200
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -camera-back none -camera-front none
-          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -no-audio -no-metrics -camera-back none -camera-front none
+          disable-animations: true
           script: |
-            # Android may report sys.boot_completed before PackageManager is ready.
-            for attempt in $(seq 1 90); do
-              if adb shell service check package 2>/dev/null | grep -q "found"; then
+            set -euo pipefail
+            adb wait-for-device
+            for attempt in $(seq 1 120); do
+              state="$(adb get-state 2>/dev/null || true)"
+              boot="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              package_service="$(adb shell service check package 2>/dev/null || true)"
+              if [ "$state" = "device" ] && [ "$boot" = "1" ] && echo "$package_service" | grep -q "found"; then
                 break
               fi
               sleep 5
             done
-            adb shell service check package | grep -q "found"
+            test "$(adb get-state)" = "device"
+            test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+            adb shell pm path android
             adb install -r test-apk/FaceForge-2.29-BG-EN-ES.apk
-            adb shell am start -n ru.sheriff79.faceforge/.MainActivity
-            sleep 25
-            adb logcat -d -t 4000 > faceforge-logcat.txt
-            if grep -E 'FATAL EXCEPTION|Process: ru\\.sheriff79\\.faceforge.*(died|crashed)' faceforge-logcat.txt; then
+            adb shell am start -W -n ru.sheriff79.faceforge/.MainActivity
+            sleep 20
+            adb shell pidof ru.sheriff79.faceforge
+            adb logcat -d -t 6000 > faceforge-logcat.txt
+            if grep -E 'FATAL EXCEPTION|Process: ru\.sheriff79\.faceforge.*(died|crashed)' faceforge-logcat.txt; then
               echo "FaceForge startup crash detected"
               exit 1
             fi
-            test -n "$(adb shell pidof ru.sheriff79.faceforge)"
 
       - name: Upload smoke-test logs
         if: always()
