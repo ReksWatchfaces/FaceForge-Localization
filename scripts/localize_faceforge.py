@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import argparse, base64, concurrent.futures, json, pathlib, re, time, urllib.error, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 
-ENDPOINT = "https://translate.googleapis.com/translate_a/single"
+ENDPOINT = "https://translate.google.com/translate_a/single"
 LANGS = ("bg", "en", "es")
 MARKER = re.compile(r"FFLOC(\d{5})\s*[:：]?\s*")
 LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
