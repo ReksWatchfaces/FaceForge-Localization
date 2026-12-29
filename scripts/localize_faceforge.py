@@ -56,10 +56,13 @@ def libre_batch(items, target):
             print(f"Translation mirror {endpoint} unavailable: {exc}", flush=True)
     raise RuntimeError(f"All LibreTranslate mirrors failed for {target}: {last_error}")
 
-def translate_all(strings, target):
+def translate_all(strings, target, on_batch=None):
     result = {}
     batch_size = 24
     batches = [list(enumerate(strings))[i:i+batch_size] for i in range(0, len(strings), batch_size)]
+    # Once every direct mirror has failed, stop retrying the same dead endpoints
+    # for all remaining batches and continue with the installed offline models.
+    libre_unavailable = False
     for completed, batch in enumerate(batches, 1):
         protected = {}
         parts = []
@@ -68,14 +71,17 @@ def translate_all(strings, target):
             protected[idx] = tokens
             parts.append(f"FFLOC{idx:05d} {safe}")
         combined = "\n".join(parts)
-        if target == "bg":
+        if target == "bg" and not libre_unavailable:
             try:
                 result.update(libre_batch(batch, target))
                 if completed % 5 == 0:
                     print(f"{target}: direct translation completed {completed}/{len(batches)} batches", flush=True)
+                if on_batch:
+                    on_batch({idx: result[idx] for idx, _ in batch})
                 continue
             except Exception as exc:
-                print(f"Direct RU->BG batch {completed} unavailable; using offline fallback: {exc}", flush=True)
+                libre_unavailable = True
+                print(f"Direct RU->BG batch {completed} unavailable; disabling failed mirrors for remaining batches and using offline fallback: {exc}", flush=True)
         # The installed models are ru->en and en->(bg|es), so translate in two hops.
         intermediate = argostranslate.translate.translate(combined, "ru", "en")
         translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
@@ -105,6 +111,8 @@ def translate_all(strings, target):
                 intermediate = argostranslate.translate.translate(safe, "ru", "en")
                 value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
                 result[idx] = unprotect(value, tokens)
+        if on_batch:
+            on_batch({idx: result[idx] for idx, _ in batch if idx in result})
         if completed % 5 == 0:
             print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
     if len(result) != len(strings) or any(not v for v in result.values()):
@@ -158,7 +166,15 @@ def main():
         missing = [source for source in strings if not known.get(source)]
         if missing:
             print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
-            new_values = translate_all(missing, lang)
+            def save_completed_batch(batch_values):
+                # Persist every completed batch so an interrupted Actions run
+                # never discards hours of already translated strings.
+                known.update({missing[i]: value for i, value in batch_values.items()})
+                cache[lang] = known
+                temporary_cache = cache_path.with_suffix(".tmp")
+                temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+                temporary_cache.replace(cache_path)
+            new_values = translate_all(missing, lang, on_batch=save_completed_batch)
             known.update({source: new_values[i] for i, source in enumerate(missing)})
             cache[lang] = known
             cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
