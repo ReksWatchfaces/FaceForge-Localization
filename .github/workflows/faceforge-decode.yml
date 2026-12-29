@@ -107,7 +107,9 @@ jobs:
                   if not m: continue
                   try: value=json.loads('"'+m.group(2)+'"')
                   except Exception: value=m.group(2)
-                  if re.search(r'[А-Яа-яЁё]',value):
+                  if ('\\x00' not in value and
+                      all(ch.isprintable() or ch in '\\n\\r\\t' for ch in value) and
+                      re.search(r'[А-Яа-яЁё]',value)):
                       smali_rows.append((str(p),n,m.group(1),m.group(2),value))
           with open('russian-smali-strings.csv','w',newline='',encoding='utf-8-sig') as f:
               w=csv.writer(f);w.writerow(['smali_file','line','register','escaped_literal','russian_text']);w.writerows(smali_rows)
