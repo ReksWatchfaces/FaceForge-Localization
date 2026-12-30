@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Shader;
@@ -278,6 +280,35 @@ public final class LocaleTranslator {
                 if (right <= left || bottom <= top) return;
                 float radius = 25 * density;
                 float stroke = 3.2f * density;
+
+                // Replace the existing workshop tile with the uploaded, localized
+                // BG/EN/ES artwork. Android selects the drawable by device locale.
+                int imageId = getResources().getIdentifier(
+                    "faceforge_workshop_card", "drawable", getContext().getPackageName());
+                if (imageId != 0) {
+                    Bitmap artwork = BitmapFactory.decodeResource(getResources(), imageId);
+                    if (artwork != null && !artwork.isRecycled()) {
+                        Path cardClip = new Path();
+                        cardClip.addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW);
+                        int save = canvas.save();
+                        canvas.clipPath(cardClip);
+                        float scale = Math.max((right - left) / artwork.getWidth(),
+                                               (bottom - top) / artwork.getHeight());
+                        float drawWidth = artwork.getWidth() * scale;
+                        float drawHeight = artwork.getHeight() * scale;
+                        float dx = left + ((right - left) - drawWidth) / 2f;
+                        float dy = top + ((bottom - top) - drawHeight) / 2f;
+                        paint.setStyle(Paint.Style.FILL);
+                        paint.setShader(null);
+                        paint.setColor(Color.WHITE);
+                        paint.setAlpha(255);
+                        canvas.drawBitmap(artwork, null,
+                            new Rect((int)dx, (int)dy, (int)(dx + drawWidth), (int)(dy + drawHeight)), paint);
+                        canvas.restoreToCount(save);
+                        artwork.recycle();
+                    }
+                }
+
                 LinearGradient gradient = new LinearGradient(left, top, right, bottom,
                     new int[]{colors[0], colors[1], colors[2]}, null, Shader.TileMode.CLAMP);
                 paint.setStyle(Paint.Style.STROKE);
