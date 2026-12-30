@@ -53,15 +53,14 @@ jobs:
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
 
-
-      - name: Localize launcher app name for device language
+      - name: Set Android launcher name to FaceForge GZ
         run: |
           python - <<'PY'
           from pathlib import Path
           import re
           manifest = Path("decoded/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
-          match = re.search(r'<application\b[^>]*>', source)
+          match = re.search(r'<application\\b[^>]*>', source)
           if not match:
               raise SystemExit("Android application element not found")
           tag = match.group(0)
@@ -75,24 +74,19 @@ jobs:
               tag = tag[:-1] + f' android:label="@string/{key}">'
           source = source[:match.start()] + tag + source[match.end():]
           manifest.write_text(source, encoding="utf-8")
-          values = {
-              "values": "Watch Face Workshop",
-              "values-bg": "Майсторска работилница за циферблати",
-              "values-es": "Taller de esferas",
-          }
-          for folder, title in values.items():
+          for folder in ("values", "values-bg", "values-es"):
               directory = Path("decoded/res") / folder
               directory.mkdir(parents=True, exist_ok=True)
               strings = directory / "strings.xml"
-              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
-              element = f'<string name="{key}">{title}</string>'
-              pattern = rf'<string\s+name="{re.escape(key)}"[^>]*>.*?</string>'
+              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+              element = f'<string name="{key}">FaceForge GZ</string>'
+              pattern = rf'<string\\s+name="{re.escape(key)}"[^>]*>.*?</string>'
               if re.search(pattern, xml, flags=re.S):
                   xml = re.sub(pattern, element, xml, count=1, flags=re.S)
               else:
-                  xml = xml.replace("</resources>", f"    {element}\n</resources>")
+                  xml = xml.replace("</resources>", f"    {element}\\n</resources>")
               strings.write_text(xml, encoding="utf-8")
-          print(f"Installed localized launcher label resource: {key}")
+          print(f"Android launcher label set to FaceForge GZ in all locales (resource: {key})")
           PY
 
       - name: Install localized FaceForge launcher icons
@@ -186,20 +180,20 @@ jobs:
       - name: Compile runtime locale helper
         run: |
           mkdir -p helper-classes helper-dex
-          javac -source 8 -target 8 \
-            -classpath "$ANDROID_HOME/platforms/android-35/android.jar" \
+          javac -source 8 -target 8 \\
+            -classpath "$ANDROID_HOME/platforms/android-35/android.jar" \\
             -d helper-classes localization/LocaleTranslator.java
           mapfile -t HELPER_CLASSES < <(find helper-classes -type f -name '*.class' -print)
           test "${#HELPER_CLASSES[@]}" -ge 3
-          printf 'Compiling helper classes:\n%s\n' "${HELPER_CLASSES[@]}"
-          "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 \
-            --lib "$ANDROID_HOME/platforms/android-35/android.jar" \
+          printf 'Compiling helper classes:\\n%s\\n' "${HELPER_CLASSES[@]}"
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 \\
+            --lib "$ANDROID_HOME/platforms/android-35/android.jar" \\
             --output helper-dex "${HELPER_CLASSES[@]}"
           test -s helper-dex/classes.dex
           "$ANDROID_HOME/build-tools/35.0.0/dexdump" -f helper-dex/classes.dex > helper-dexdump.txt
           grep -q 'LocaleTranslator' helper-dexdump.txt
-          grep -q 'LocaleTranslator\$FlagFrame' helper-dexdump.txt
-          grep -q 'LocaleTranslator\$FlagBorderDrawable' helper-dexdump.txt
+          grep -q 'LocaleTranslator\\$FlagFrame' helper-dexdump.txt
+          grep -q 'LocaleTranslator\\$FlagBorderDrawable' helper-dexdump.txt
 
       - name: Build unsigned APK and add locale helper DEX
         run: |
@@ -212,19 +206,19 @@ jobs:
       - name: Align and sign APK
         run: |
           KEYSTORE_PASS="$(openssl rand -hex 24)"
-          keytool -genkeypair -v \
-            -keystore faceforge-localization.jks \
-            -storepass "$KEYSTORE_PASS" \
-            -keypass "$KEYSTORE_PASS" \
-            -alias faceforge-localization \
-            -keyalg RSA -keysize 2048 -validity 10000 \
+          keytool -genkeypair -v \\
+            -keystore faceforge-localization.jks \\
+            -storepass "$KEYSTORE_PASS" \\
+            -keypass "$KEYSTORE_PASS" \\
+            -alias faceforge-localization \\
+            -keyalg RSA -keysize 2048 -validity 10000 \\
             -dname "CN=FaceForge Localization, OU=Community, O=ReksWatchfaces, C=BG"
           zipalign -f -p 4 FaceForge-2.29-unsigned.apk FaceForge-2.29-aligned.apk
-          apksigner sign \
-            --ks faceforge-localization.jks \
-            --ks-key-alias faceforge-localization \
-            --ks-pass "pass:$KEYSTORE_PASS" \
-            --key-pass "pass:$KEYSTORE_PASS" \
+          apksigner sign \\
+            --ks faceforge-localization.jks \\
+            --ks-key-alias faceforge-localization \\
+            --ks-pass "pass:$KEYSTORE_PASS" \\
+            --key-pass "pass:$KEYSTORE_PASS" \\
             --out FaceForge.apk FaceForge-2.29-aligned.apk
           apksigner verify --verbose --print-certs FaceForge.apk
           aapt dump badging FaceForge.apk | head -20
