@@ -44,6 +44,18 @@ public final class LocaleTranslator {
     public static String translate(String source) {
         if (source == null || source.length() == 0) return source;
         String lang = language();
+        // Explicit UI labels that are English in the original APK and therefore
+        // are not picked up by the Russian-literal localization pass.
+        if ("About App".equalsIgnoreCase(source) || "About application".equalsIgnoreCase(source)) {
+            if ("bg".equals(lang)) return "За приложението";
+            if ("es".equals(lang)) return "Acerca de la aplicación";
+            return "About App";
+        }
+        if ("My Number".equalsIgnoreCase(source)) {
+            if ("bg".equals(lang)) return "Моят циферблат";
+            if ("es".equals(lang)) return "Mi esfera";
+            return "My Number";
+        }
         int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
         Properties map = load();
         if (map == null) return source;
