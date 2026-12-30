@@ -69,7 +69,9 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Mi esfera";
             return "My Dial";
         }
-        if (normalized.equals("набирательная мастерская")
+        if (normalized.equals("набирателна работилница")
+                || normalized.equals("набирателна работилница за циферблати")
+                || normalized.equals("набирательная мастерская")
                 || normalized.equals("dial workshop") || normalized.equals("watch face workshop")) {
             if ("bg".equals(lang)) return "Майсторска работилница за циферблати";
             if ("es".equals(lang)) return "Taller de esferas";
@@ -85,6 +87,28 @@ public final class LocaleTranslator {
             if ("bg".equals(lang)) return "Циферблат за Galaxy Watch Ultra";
             if ("es".equals(lang)) return "Esfera para Galaxy Watch Ultra";
             return "Galaxy Watch Ultra Watch Face";
+        }
+        if (normalized.equals("часовникът.galaxy watch ultra")
+                || normalized.equals("часовникът galaxy watch ultra")) {
+            if ("bg".equals(lang)) return "Циферблат за Galaxy Watch Ultra";
+            if ("es".equals(lang)) return "Esfera para Galaxy Watch Ultra";
+            return "Galaxy Watch Ultra Watch Face";
+        }
+        if (normalized.equals("дизайнер избор") || normalized.equals("designer choice")) {
+            if ("bg".equals(lang)) return "Избор на дизайнер";
+            if ("es".equals(lang)) return "Selección de diseñador";
+            return "Designer Choice";
+        }
+        if (normalized.equals("генератор безкрайно") || normalized.equals("infinite generator")) {
+            if ("bg".equals(lang)) return "Безкраен генератор";
+            if ("es".equals(lang)) return "Generador infinito";
+            return "Infinite Generator";
+        }
+        if (normalized.equals("празно платно редакционна")
+                || normalized.equals("blank editing canvas")) {
+            if ("bg".equals(lang)) return "Празно платно за редактиране";
+            if ("es".equals(lang)) return "Lienzo de edición en blanco";
+            return "Blank Editing Canvas";
         }
         // Incremental editor-only fixes: preserve the existing catalogue and
         // translate only the known labels reported as still untranslated.
