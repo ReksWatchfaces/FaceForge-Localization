@@ -165,7 +165,7 @@ def main():
                 value = smali_unquote(m.group(2))
             except Exception:
                 continue
-            if CYRILLIC.search(value):
+            if CYRILLIC.search(value) or value in {"About App", "About application", "My Number"}:
                 occurrences.append((path, line_no, m.group(1), value))
                 unique.add(value)
     strings = sorted(unique)
