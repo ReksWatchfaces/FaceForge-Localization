@@ -56,6 +56,32 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Mi esfera";
             return "My Number";
         }
+        // Correct known FaceForge home-screen labels without changing the existing
+        // translation catalogue or already translated strings.
+        String normalized = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        if (normalized.equals("мой номер") || normalized.equals("мой циферблат")
+                || normalized.equals("my number") || normalized.equals("my dial")) {
+            if ("bg".equals(lang)) return "Моят циферблат";
+            if ("es".equals(lang)) return "Mi esfera";
+            return "My Dial";
+        }
+        if (normalized.equals("набирательная мастерская")
+                || normalized.equals("dial workshop") || normalized.equals("watch face workshop")) {
+            if ("bg".equals(lang)) return "Работилница за циферблати";
+            if ("es".equals(lang)) return "Taller de esferas";
+            return "Watch Face Workshop";
+        }
+        if (normalized.equals("создание, конвертирование и ввод часов в одно касание")
+                || normalized.equals("создание, конвертирование и установка циферблатов в одно касание")) {
+            if ("bg".equals(lang)) return "Създаване, конвертиране и инсталиране на циферблати с едно докосване";
+            if ("es".equals(lang)) return "Crea, convierte e instala esferas con un solo toque";
+            return "Create, convert and install watch faces with one touch";
+        }
+        if (normalized.equals("часы galaxy watch ultra") || normalized.equals("часовник galaxy watch ultra")) {
+            if ("bg".equals(lang)) return "Циферблат за Galaxy Watch Ultra";
+            if ("es".equals(lang)) return "Esfera para Galaxy Watch Ultra";
+            return "Galaxy Watch Ultra Watch Face";
+        }
         int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
         Properties map = load();
         if (map == null) return source;
