@@ -53,6 +53,48 @@ jobs:
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
 
+
+      - name: Localize launcher app name for device language
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("decoded/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+          match = re.search(r'<application\\b[^>]*>', source)
+          if not match:
+              raise SystemExit("Android application element not found")
+          tag = match.group(0)
+          label = re.search(r'android:label="@string/([^"]+)"', tag)
+          key = label.group(1) if label else "app_name"
+          if label:
+              tag = re.sub(r'android:label="@string/[^"]+"', f'android:label="@string/{key}"', tag, count=1)
+          elif re.search(r'android:label="[^"]+"', tag):
+              tag = re.sub(r'android:label="[^"]+"', f'android:label="@string/{key}"', tag, count=1)
+          else:
+              tag = tag[:-1] + f' android:label="@string/{key}">'
+          source = source[:match.start()] + tag + source[match.end():]
+          manifest.write_text(source, encoding="utf-8")
+          values = {
+              "values": "Watch Face Workshop",
+              "values-bg": "Работилница за циферблати",
+              "values-es": "Taller de esferas",
+          }
+          for folder, title in values.items():
+              directory = Path("decoded/res") / folder
+              directory.mkdir(parents=True, exist_ok=True)
+              strings = directory / "strings.xml"
+              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+              element = f'<string name="{key}">{title}</string>'
+              pattern = rf'<string\\s+name="{re.escape(key)}"[^>]*>.*?</string>'
+              if re.search(pattern, xml, flags=re.S):
+                  xml = re.sub(pattern, element, xml, count=1, flags=re.S)
+              else:
+                  xml = xml.replace("</resources>", f"    {element}\\n</resources>")
+              strings.write_text(xml, encoding="utf-8")
+          print(f"Installed localized launcher label resource: {key}")
+          PY
+
       - name: Install and wire FaceForge launcher icon
         run: |
           sudo apt-get update
