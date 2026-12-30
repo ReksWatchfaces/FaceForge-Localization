@@ -61,7 +61,7 @@ jobs:
           import re
           manifest = Path("decoded/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
-          match = re.search(r'<application\\b[^>]*>', source)
+          match = re.search(r'<application\b[^>]*>', source)
           if not match:
               raise SystemExit("Android application element not found")
           tag = match.group(0)
@@ -84,13 +84,13 @@ jobs:
               directory = Path("decoded/res") / folder
               directory.mkdir(parents=True, exist_ok=True)
               strings = directory / "strings.xml"
-              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
               element = f'<string name="{key}">{title}</string>'
-              pattern = rf'<string\\s+name="{re.escape(key)}"[^>]*>.*?</string>'
+              pattern = rf'<string\s+name="{re.escape(key)}"[^>]*>.*?</string>'
               if re.search(pattern, xml, flags=re.S):
                   xml = re.sub(pattern, element, xml, count=1, flags=re.S)
               else:
-                  xml = xml.replace("</resources>", f"    {element}\\n</resources>")
+                  xml = xml.replace("</resources>", f"    {element}\n</resources>")
               strings.write_text(xml, encoding="utf-8")
           print(f"Installed localized launcher label resource: {key}")
           PY
@@ -164,7 +164,7 @@ jobs:
             -d helper-classes localization/LocaleTranslator.java
           mapfile -t HELPER_CLASSES < <(find helper-classes -type f -name '*.class' -print)
           test "${#HELPER_CLASSES[@]}" -ge 3
-          printf 'Compiling helper classes:\\n%s\\n' "${HELPER_CLASSES[@]}"
+          printf 'Compiling helper classes:\n%s\n' "${HELPER_CLASSES[@]}"
           "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 \
             --lib "$ANDROID_HOME/platforms/android-35/android.jar" \
             --output helper-dex "${HELPER_CLASSES[@]}"
