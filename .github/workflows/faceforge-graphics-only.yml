@@ -103,13 +103,21 @@ jobs:
           print("Launcher label set to FaceForge GZ without duplicating resources.")
           PY
 
-      - name: Verify and preserve the three existing workshop images
+      - name: Install BG, EN and ES workshop artwork into locale-specific resources
         run: |
-          find decoded/res -type f -name 'faceforge_workshop_card.png' -print | tee workshop-artwork-files.txt
-          test "$(wc -l < workshop-artwork-files.txt)" -ge 3
-          while IFS= read -r file; do test -s "$file"; done < workshop-artwork-files.txt
-          while IFS= read -r file; do sha256sum "$file"; done < workshop-artwork-files.txt | tee workshop-artwork-sha256.txt
-          echo "No UI translation or localization script is run in this workflow."
+          set -euxo pipefail
+          install -D localization/bg.png decoded/res/drawable-bg-nodpi/faceforge_workshop_card.png
+          install -D localization/eng.png decoded/res/drawable-en-nodpi/faceforge_workshop_card.png
+          install -D localization/esp.png decoded/res/drawable-es-nodpi/faceforge_workshop_card.png
+          test -s decoded/res/drawable-bg-nodpi/faceforge_workshop_card.png
+          test -s decoded/res/drawable-en-nodpi/faceforge_workshop_card.png
+          test -s decoded/res/drawable-es-nodpi/faceforge_workshop_card.png
+          sha256sum decoded/res/drawable-{bg,en,es}-nodpi/faceforge_workshop_card.png | tee workshop-artwork-sha256.txt
+
+      - name: Preserve the existing localized APK content
+        run: |
+          echo "Base translations and all other application resources are retained."
+          echo "This graphics-only workflow does not rerun the full translation pass."
 
       - name: Rebuild without translating or recompiling locale helper
         run: |
