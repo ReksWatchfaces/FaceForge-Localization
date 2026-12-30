@@ -71,7 +71,7 @@ public final class LocaleTranslator {
         }
         if (normalized.equals("набирательная мастерская")
                 || normalized.equals("dial workshop") || normalized.equals("watch face workshop")) {
-            if ("bg".equals(lang)) return "Работилница за циферблати";
+            if ("bg".equals(lang)) return "Майсторска работилница за циферблати";
             if ("es".equals(lang)) return "Taller de esferas";
             return "Watch Face Workshop";
         }
@@ -203,7 +203,7 @@ public final class LocaleTranslator {
         CharSequence label = node.getText();
         if (label == null) label = node.getContentDescription();
         String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
-        if (value.contains("работилница за циферблати") ||
+        if (value.contains("майсторска работилница за циферблати") || value.contains("работилница за циферблати") ||
             value.contains("watchface workshop") || value.contains("watch face workshop") ||
             value.contains("taller de esferas") || value.contains("мастерская циферблатов")) {
             AccessibilityNodeInfo parent = node.getParent();
