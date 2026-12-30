@@ -89,8 +89,8 @@ public final class LocaleTranslator {
         String credit = "bg".equals(lang)
             ? "Тази програма беше преведена от Георги Захариев, България 🇧🇬"
             : ("es".equals(lang)
-                ? "Esta aplicación fue traducida por Georgi Zahariev, Bulgaria 🇧🇬"
-                : "This application was translated by Georgi Zahariev, Bulgaria 🇧🇬");
+                ? "Esta aplicación fue traducida por Georgi Zahariev, Bulgaria 🇪🇸"
+                : "This application was translated by Georgi Zahariev, Bulgaria 🇬🇧");
         String ok = "bg".equals(lang) ? "OK" : "OK";
 
         float d = activity.getResources().getDisplayMetrics().density;
@@ -158,8 +158,8 @@ public final class LocaleTranslator {
     public static String authorCredit() {
         String lang = language();
         if ("bg".equals(lang)) return "Превод: Георги Захариев 🇧🇬";
-        if ("es".equals(lang)) return "Traducido por Georgi Zahariev 🇧🇬";
-        return "Translated by Georgi Zahariev 🇧🇬";
+        if ("es".equals(lang)) return "Traducido por Georgi Zahariev 🇪🇸";
+        return "Translated by Georgi Zahariev 🇬🇧";
     }
 
     private static Properties load() {
