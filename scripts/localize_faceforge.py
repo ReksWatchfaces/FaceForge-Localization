@@ -168,7 +168,9 @@ def main():
             if CYRILLIC.search(value) or value in {
                 "About App", "About application", "My Number",
                 "О.Приложение", "О приложение", "О приложении",
-                "von", "Superfat", "С sheriff's", "Fatty", "Стрелба", "Night", "Squares", "Glowing", "Капката", "Капля"
+                "von", "Superfat", "С sheriff's", "Fatty", "Стрелба", "Стрелци.", "Стрелци",
+                "Стрелки", "Стрелки.", "Digital", "Analog", "Цифров", "Цифровой",
+                "Night", "Squares", "Glowing", "Капката", "Капля"
             }:
                 occurrences.append((path, line_no, m.group(1), value))
                 unique.add(value)
