@@ -77,7 +77,7 @@ jobs:
           manifest.write_text(source, encoding="utf-8")
           values = {
               "values": "Watch Face Workshop",
-              "values-bg": "Работилница за циферблати",
+              "values-bg": "Майсторска работилница за циферблати",
               "values-es": "Taller de esferas",
           }
           for folder, title in values.items():
