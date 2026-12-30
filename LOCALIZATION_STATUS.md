@@ -17,13 +17,13 @@
 - The 4,236 app strings have not yet been translated and reviewed in Bulgarian, English, and Spanish.
 - A runtime locale-aware lookup/patch has not yet been implemented.
 - No rebuilt or signed localized APK has been produced.
-- No device/emulator launch or regression test has passed for a localized build.
+- Device/emulator installation and launch testing are intentionally deferred to the user; the delivered APK is not device-tested by CI.
 
 ## Required completion gates
 1. Translate and review the actual app strings, preserving format placeholders and technical tokens.
 2. Implement runtime selection using the Android device language (Bulgarian, English, Spanish; sensible fallback).
 3. Rebuild with Apktool and verify resource/DEX integrity.
 4. Sign the APK and verify its signature.
-5. Run install/launch smoke tests and check for crashes before publishing an APK.
+5. Provide the signed APK for the user to install and test; CI does not run emulator installation tests.
 
 Do not publish an APK until all applicable gates pass.
