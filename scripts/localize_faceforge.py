@@ -124,6 +124,43 @@ def main():
     ap.add_argument("decoded", type=pathlib.Path)
     args = ap.parse_args()
     root = args.decoded
+    # Replace the old profile link everywhere it is stored as plain text.
+    old_link = b"https://4pda.to/forum/index.php?showuser=2456369"
+    new_link = b"https://t.me/SamsungGalaxywatchBulgaria"
+    changed_links = 0
+    for candidate in root.rglob("*"):
+        if not candidate.is_file():
+            continue
+        try:
+            raw = candidate.read_bytes()
+            if old_link in raw:
+                candidate.write_bytes(raw.replace(old_link, new_link))
+                changed_links += 1
+        except OSError:
+            pass
+    print(f"Updated community link in {changed_links} decoded files.", flush=True)
+
+    # Install the new Bulgarian/English/Spanish launcher icon into all mipmap densities.
+    icon_source = root.parent / "faceforge_flags_icon.png"
+    if not icon_source.is_file():
+        raise SystemExit("Generated trilingual launcher icon PNG is missing")
+    mipmap_dirs = list((root / "res").glob("mipmap-*"))
+    if not mipmap_dirs:
+        mipmap_dirs = [root / "res" / ("mipmap-" + density) for density in
+                       ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")]
+    for mipmap_dir in mipmap_dirs:
+        mipmap_dir.mkdir(parents=True, exist_ok=True)
+        (mipmap_dir / "faceforge_flags_icon.png").write_bytes(icon_source.read_bytes())
+    manifest_path = root / "AndroidManifest.xml"
+    manifest = manifest_path.read_text(encoding="utf-8")
+    manifest, icon_count = re.subn(r'android:icon="@[^"]+"',
+                                  'android:icon="@mipmap/faceforge_flags_icon"', manifest, count=1)
+    if icon_count != 1:
+        raise SystemExit("Could not locate application android:icon in decoded manifest")
+    manifest = re.sub(r'android:roundIcon="@[^"]+"',
+                      'android:roundIcon="@mipmap/faceforge_flags_icon"', manifest, count=1)
+    manifest_path.write_text(manifest, encoding="utf-8")
+    print(f"Installed new trilingual launcher icon in {len(mipmap_dirs)} mipmap folders.", flush=True)
     package_root = root / "smali_classes2/ru/sheriff79/faceforge/ui"
     if not package_root.exists():
         candidates = list(root.glob("smali*/ru/sheriff79/faceforge/ui"))
