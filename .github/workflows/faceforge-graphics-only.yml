@@ -6,6 +6,7 @@ on:
   push:
     paths:
       - '.github/workflows/faceforge-graphics-only.yml'
+      - 'localization/LocaleTranslator.java'
 
 permissions:
   actions: read
