@@ -229,9 +229,14 @@ public final class LocaleTranslator {
         CharSequence label = node.getText();
         if (label == null) label = node.getContentDescription();
         String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
-        if (value.contains("майсторска работилница за циферблати") || value.contains("работилница за циферблати") ||
+        if (value.contains("майсторска работилница за циферблати") ||
+            value.contains("набирателна работилница за циферблати") ||
+            value.contains("набирателна работилница") ||
+            value.contains("работилница за циферблати") ||
+            value.contains("набирательная мастерская") ||
+            value.contains("мастерская циферблатов") ||
             value.contains("watchface workshop") || value.contains("watch face workshop") ||
-            value.contains("taller de esferas") || value.contains("мастерская циферблатов")) {
+            value.contains("dial workshop") || value.contains("taller de esferas")) {
             AccessibilityNodeInfo parent = node.getParent();
             Rect bounds = new Rect();
             (parent != null ? parent : node).getBoundsInScreen(bounds);
