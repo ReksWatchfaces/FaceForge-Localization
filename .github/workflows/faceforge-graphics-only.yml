@@ -72,10 +72,11 @@ jobs:
           import re
           manifest = Path("decoded/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
-          match = re.search(r'<application\b[^>]*>', source)
-          if not match:
+          start = source.find("<application")
+          end = source.find(">", start)
+          if start < 0 or end < 0:
               raise SystemExit("Android application element not found")
-          tag = match.group(0)
+          tag = source[start:end + 1]
           label = re.search(r'android:label="@string/([^"]+)"', tag)
           key = label.group(1) if label else "app_name"
           if label:
@@ -84,19 +85,19 @@ jobs:
               tag = re.sub(r'android:label="[^"]+"', f'android:label="@string/{key}"', tag, count=1)
           else:
               tag = tag[:-1] + f' android:label="@string/{key}">'
-          source = source[:match.start()] + tag + source[match.end():]
+          source = source[:start] + tag + source[end + 1:]
           manifest.write_text(source, encoding="utf-8")
           for folder in ("values", "values-bg", "values-es"):
               directory = Path("decoded/res") / folder
               directory.mkdir(parents=True, exist_ok=True)
               strings = directory / "strings.xml"
-              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
               element = f'<string name="{key}">FaceForge GZ</string>'
-              pattern = rf'<string\s+name="{re.escape(key)}"[^>]*>.*?</string>'
+              pattern = rf'<string\\s+name="{re.escape(key)}"[^>]*>.*?</string>'
               if re.search(pattern, xml, flags=re.S):
                   xml = re.sub(pattern, element, xml, count=1, flags=re.S)
               else:
-                  xml = xml.replace("</resources>", f"    {element}\n</resources>")
+                  xml = xml.replace("</resources>", f"    {element}\\n</resources>")
               strings.write_text(xml, encoding="utf-8")
           print("Launcher label set to FaceForge GZ; all other translations preserved.")
           PY
