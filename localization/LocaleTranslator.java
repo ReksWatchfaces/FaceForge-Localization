@@ -8,6 +8,8 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Base64;
@@ -167,6 +169,101 @@ public final class LocaleTranslator {
             root.addView(frame, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         });
+    }
+
+    /** Adds a second, independent flag-colour frame around the home workshop tile. */
+    public static void installWorkshopTileFrame(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> {
+            if (!(decor instanceof ViewGroup)) return;
+            ViewGroup root = (ViewGroup) decor;
+            if (root.findViewWithTag("faceforge-workshop-tile-frame") != null) return;
+            WorkshopTileFrame frame = new WorkshopTileFrame(activity, language());
+            frame.setTag("faceforge-workshop-tile-frame");
+            frame.setClickable(false);
+            frame.setFocusable(false);
+            root.addView(frame, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        });
+    }
+
+    private static Rect findWorkshopBounds(AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        CharSequence label = node.getText();
+        if (label == null) label = node.getContentDescription();
+        String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
+        if (value.contains("работилница за циферблати") ||
+            value.contains("watchface workshop") || value.contains("watch face workshop") ||
+            value.contains("taller de esferas") || value.contains("мастерская циферблатов")) {
+            AccessibilityNodeInfo parent = node.getParent();
+            Rect bounds = new Rect();
+            (parent != null ? parent : node).getBoundsInScreen(bounds);
+            if (parent != null) parent.recycle();
+            if (bounds.width() > 0 && bounds.height() > 0) return bounds;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            Rect found = findWorkshopBounds(child);
+            if (child != null) child.recycle();
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static final class WorkshopTileFrame extends View {
+        private final String lang;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] colors;
+        WorkshopTileFrame(Context context, String language) {
+            super(context);
+            lang = language;
+            colors = "bg".equals(lang)
+                ? new int[]{Color.WHITE, Color.rgb(0,150,80), Color.rgb(210,25,40)}
+                : ("es".equals(lang)
+                    ? new int[]{Color.rgb(190,20,35), Color.rgb(245,190,20), Color.rgb(190,20,35)}
+                    : new int[]{Color.rgb(20,65,160), Color.WHITE, Color.rgb(205,25,45)});
+            setWillNotDraw(false);
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            AccessibilityNodeInfo info = null;
+            try {
+                info = getRootView().createAccessibilityNodeInfo();
+                Rect bounds = findWorkshopBounds(info);
+                if (bounds == null) return;
+                int[] location = new int[2];
+                getLocationOnScreen(location);
+                float left = bounds.left - location[0] - 5;
+                float top = bounds.top - location[1] - 5;
+                float right = bounds.right - location[0] + 5;
+                float bottom = bounds.bottom - location[1] + 5;
+                if (right <= left || bottom <= top) return;
+                float radius = 24 * getResources().getDisplayMetrics().density;
+                float stroke = 5 * getResources().getDisplayMetrics().density;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(stroke * 2.2f);
+                paint.setColor(colors[1]);
+                paint.setShadowLayer(12 * getResources().getDisplayMetrics().density, 0, 0, colors[0]);
+                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
+                paint.clearShadowLayer();
+                paint.setStrokeWidth(stroke);
+                paint.setColor(colors[0]);
+                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
+                paint.setColor(colors[2]);
+                canvas.drawRoundRect(left + stroke, top + stroke, right - stroke, bottom - stroke,
+                    Math.max(0, radius - stroke), Math.max(0, radius - stroke), paint);
+                if ("en".equals(lang)) {
+                    paint.setStrokeWidth(stroke * .55f);
+                    paint.setColor(Color.WHITE);
+                    canvas.drawLine(left + radius, top + stroke, right - radius, bottom - stroke, paint);
+                    canvas.drawLine(right - radius, top + stroke, left + radius, bottom - stroke, paint);
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (info != null) info.recycle();
+            }
+        }
     }
 
     /** Shows the approved localized translator-credit dialog once after installation. */
