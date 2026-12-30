@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
@@ -219,11 +221,12 @@ public final class LocaleTranslator {
             super(context);
             lang = language;
             colors = "bg".equals(lang)
-                ? new int[]{Color.WHITE, Color.rgb(0,150,80), Color.rgb(210,25,40)}
+                ? new int[]{Color.rgb(0, 210, 105), Color.WHITE, Color.rgb(220, 25, 45)}
                 : ("es".equals(lang)
-                    ? new int[]{Color.rgb(190,20,35), Color.rgb(245,190,20), Color.rgb(190,20,35)}
-                    : new int[]{Color.rgb(20,65,160), Color.WHITE, Color.rgb(205,25,45)});
+                    ? new int[]{Color.rgb(205, 20, 35), Color.rgb(255, 205, 20), Color.rgb(205, 20, 35)}
+                    : new int[]{Color.rgb(20, 95, 235), Color.WHITE, Color.rgb(225, 25, 45)});
             setWillNotDraw(false);
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
@@ -234,31 +237,38 @@ public final class LocaleTranslator {
                 if (bounds == null) return;
                 int[] location = new int[2];
                 getLocationOnScreen(location);
-                float left = bounds.left - location[0] - 5;
-                float top = bounds.top - location[1] - 5;
-                float right = bounds.right - location[0] + 5;
-                float bottom = bounds.bottom - location[1] + 5;
+                float density = getResources().getDisplayMetrics().density;
+                float inset = 7 * density;
+                float left = bounds.left - location[0] - inset;
+                float top = bounds.top - location[1] - inset;
+                float right = bounds.right - location[0] + inset;
+                float bottom = bounds.bottom - location[1] + inset;
                 if (right <= left || bottom <= top) return;
-                float radius = 24 * getResources().getDisplayMetrics().density;
-                float stroke = 5 * getResources().getDisplayMetrics().density;
+                float radius = 25 * density;
+                float stroke = 3.2f * density;
+                LinearGradient gradient = new LinearGradient(left, top, right, bottom,
+                    new int[]{colors[0], colors[1], colors[2]}, null, Shader.TileMode.CLAMP);
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(stroke * 2.2f);
-                paint.setColor(colors[1]);
-                paint.setShadowLayer(12 * getResources().getDisplayMetrics().density, 0, 0, colors[0]);
+                paint.setShader(gradient);
+                paint.setStrokeWidth(stroke * 4.2f);
+                paint.setColor(Color.WHITE);
+                paint.setShadowLayer(18 * density, 0, 0, colors[0]);
+                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
+                paint.clearShadowLayer();
+                paint.setStrokeWidth(stroke * 2.0f);
+                paint.setShadowLayer(12 * density, 0, 0, colors[2]);
                 canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
                 paint.clearShadowLayer();
                 paint.setStrokeWidth(stroke);
-                paint.setColor(colors[0]);
                 canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
-                paint.setColor(colors[2]);
-                canvas.drawRoundRect(left + stroke, top + stroke, right - stroke, bottom - stroke,
+                paint.setShader(null);
+                paint.setColor(Color.WHITE);
+                paint.setStrokeWidth(Math.max(1f, density));
+                paint.setAlpha(190);
+                canvas.drawRoundRect(left + stroke * 1.8f, top + stroke * 1.8f,
+                    right - stroke * 1.8f, bottom - stroke * 1.8f,
                     Math.max(0, radius - stroke), Math.max(0, radius - stroke), paint);
-                if ("en".equals(lang)) {
-                    paint.setStrokeWidth(stroke * .55f);
-                    paint.setColor(Color.WHITE);
-                    canvas.drawLine(left + radius, top + stroke, right - radius, bottom - stroke, paint);
-                    canvas.drawLine(right - radius, top + stroke, left + radius, bottom - stroke, paint);
-                }
+                paint.setAlpha(255);
             } catch (Exception ignored) {
             } finally {
                 if (info != null) info.recycle();
