@@ -1,0 +1,145 @@
+name: Patch FaceForge 2.29 graphics and app name (no retranslation)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/faceforge-graphics-only.yml'
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+
+jobs:
+  graphics-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download last fully translated build (run 86)
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 52802114318
+          name: FaceForge
+          path: base-build
+
+      - name: Verify base APK and localized workshop artwork
+        run: |
+          test -s base-build/FaceForge.apk
+          unzip -t base-build/FaceForge.apk
+          sha256sum base-build/FaceForge.apk | tee base-apk-sha256.txt
+          test -s localization/bg.png
+          test -s localization/eng.png
+          test -s localization/esp.png
+
+      - name: Set up Java and Android build tools
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android build tools
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"
+          test -n "$SDKMANAGER"
+          SDK_TOOLS="$(dirname "$SDKMANAGER")"
+          echo "$SDK_TOOLS" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Decode already translated APK (no translation step)
+        run: |
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar d -f base-build/FaceForge.apk -o decoded
+          test -f decoded/AndroidManifest.xml
+          test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
+          unzip -l base-build/FaceForge.apk | grep -q 'classes4.dex'
+
+      - name: Set launcher display name to FaceForge GZ
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("decoded/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+          match = re.search(r'<application\\b[^>]*>', source)
+          if not match:
+              raise SystemExit("Android application element not found")
+          tag = match.group(0)
+          label = re.search(r'android:label="@string/([^"]+)"', tag)
+          key = label.group(1) if label else "app_name"
+          if label:
+              tag = re.sub(r'android:label="@string/[^"]+"', f'android:label="@string/{key}"', tag, count=1)
+          elif re.search(r'android:label="[^"]+"', tag):
+              tag = re.sub(r'android:label="[^"]+"', f'android:label="@string/{key}"', tag, count=1)
+          else:
+              tag = tag[:-1] + f' android:label="@string/{key}">'
+          source = source[:match.start()] + tag + source[match.end():]
+          manifest.write_text(source, encoding="utf-8")
+          for folder in ("values", "values-bg", "values-es"):
+              directory = Path("decoded/res") / folder
+              directory.mkdir(parents=True, exist_ok=True)
+              strings = directory / "strings.xml"
+              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+              element = f'<string name="{key}">FaceForge GZ</string>'
+              pattern = rf'<string\\s+name="{re.escape(key)}"[^>]*>.*?</string>'
+              if re.search(pattern, xml, flags=re.S):
+                  xml = re.sub(pattern, element, xml, count=1, flags=re.S)
+              else:
+                  xml = xml.replace("</resources>", f"    {element}\\n</resources>")
+              strings.write_text(xml, encoding="utf-8")
+          print("Launcher label set to FaceForge GZ; all other translations preserved.")
+          PY
+
+      - name: Verify and preserve the three existing workshop images
+        run: |
+          for locale in b+bg en es; do
+            test -s "decoded/res/drawable-${locale}-nodpi/faceforge_workshop_card.png"
+          done
+          sha256sum decoded/res/drawable-b+bg-nodpi/faceforge_workshop_card.png decoded/res/drawable-en-nodpi/faceforge_workshop_card.png decoded/res/drawable-es-nodpi/faceforge_workshop_card.png | tee workshop-artwork-sha256.txt
+          echo "No UI translation or localization script is run in this workflow."
+
+      - name: Rebuild without translating or recompiling locale helper
+        run: |
+          java -jar apktool.jar b decoded -o FaceForge-2.29-unsigned.apk --use-aapt2
+          unzip -l FaceForge-2.29-unsigned.apk | grep 'classes4.dex'
+
+      - name: Align and sign APK
+        run: |
+          KEYSTORE_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v \\
+            -keystore faceforge-localization.jks \\
+            -storepass "$KEYSTORE_PASS" \\
+            -keypass "$KEYSTORE_PASS" \\
+            -alias faceforge-localization \\
+            -keyalg RSA -keysize 2048 -validity 10000 \\
+            -dname "CN=FaceForge Localization, OU=Community, O=ReksWatchfaces, C=BG"
+          zipalign -f -p 4 FaceForge-2.29-unsigned.apk FaceForge-2.29-aligned.apk
+          apksigner sign \\
+            --ks faceforge-localization.jks \\
+            --ks-key-alias faceforge-localization \\
+            --ks-pass "pass:$KEYSTORE_PASS" \\
+            --key-pass "pass:$KEYSTORE_PASS" \\
+            --out FaceForge.apk FaceForge-2.29-aligned.apk
+          apksigner verify --verbose --print-certs FaceForge.apk
+          aapt dump badging FaceForge.apk | head -20
+
+      - name: Upload graphics-only APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-GZ-graphics-only
+          path: |
+            FaceForge.apk
+            base-apk-sha256.txt
+            workshop-artwork-sha256.txt
+          if-no-files-found: error
+          retention-days: 30
