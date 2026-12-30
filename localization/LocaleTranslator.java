@@ -82,6 +82,39 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Esfera para Galaxy Watch Ultra";
             return "Galaxy Watch Ultra Watch Face";
         }
+        // Incremental editor-only fixes: preserve the existing catalogue and
+        // translate only the known labels reported as still untranslated.
+        if (normalized.equals("о приложение") || normalized.equals("о приложении")
+                || normalized.equals("about app") || normalized.equals("about application")) {
+            if ("bg".equals(lang)) return "За приложението";
+            if ("es".equals(lang)) return "Acerca de la aplicación";
+            return "About App";
+        }
+        if (normalized.equals("von")) {
+            if ("bg".equals(lang)) return "Фон";
+            if ("es".equals(lang)) return "Fondo";
+            return "Background";
+        }
+        if (normalized.equals("superfat")) {
+            if ("bg".equals(lang)) return "Супер плосък";
+            if ("es".equals(lang)) return "Superplano";
+            return "Superflat";
+        }
+        if (normalized.equals("с sheriff's") || normalized.equals("s sheriff's")) {
+            if ("bg".equals(lang)) return "От Sheriff";
+            if ("es".equals(lang)) return "De Sheriff";
+            return "By Sheriff";
+        }
+        if (normalized.equals("fatty")) {
+            if ("bg".equals(lang)) return "Плътен";
+            if ("es".equals(lang)) return "Grueso";
+            return "Bold";
+        }
+        if (normalized.equals("стрелба")) {
+            if ("bg".equals(lang)) return "Аналогов";
+            if ("es".equals(lang)) return "Analógico";
+            return "Analog";
+        }
         int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
         Properties map = load();
         if (map == null) return source;
