@@ -53,13 +53,6 @@ jobs:
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
 
-      - name: Render trilingual launcher icon
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y librsvg2-bin
-          rsvg-convert -w 512 -h 512 localization/faceforge_flags_icon.svg -o faceforge_flags_icon.png
-          test -s faceforge_flags_icon.png
-
       - name: Restore translation cache
         uses: actions/cache/restore@v4
         with:
