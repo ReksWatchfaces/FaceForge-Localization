@@ -70,6 +70,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import re
+          import xml.etree.ElementTree as ET
           manifest = Path("decoded/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
           start = source.find("<application")
@@ -88,18 +89,18 @@ jobs:
           source = source[:start] + tag + source[end + 1:]
           manifest.write_text(source, encoding="utf-8")
           for folder in ("values", "values-bg", "values-es"):
-              directory = Path("decoded/res") / folder
-              directory.mkdir(parents=True, exist_ok=True)
-              strings = directory / "strings.xml"
-              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
-              element = f'<string name="{key}">FaceForge GZ</string>'
-              pattern = rf'<string\\s+name="{re.escape(key)}"[^>]*>.*?</string>'
-              if re.search(pattern, xml, flags=re.S):
-                  xml = re.sub(pattern, element, xml, count=1, flags=re.S)
-              else:
-                  xml = xml.replace("</resources>", f"    {element}\\n</resources>")
-              strings.write_text(xml, encoding="utf-8")
-          print("Launcher label set to FaceForge GZ; all other translations preserved.")
+              strings = Path("decoded/res") / folder / "strings.xml"
+              if not strings.exists():
+                  raise SystemExit(f"Expected existing strings file missing: {strings}")
+              tree = ET.parse(strings)
+              root = tree.getroot()
+              for node in list(root):
+                  if node.tag == "string" and node.attrib.get("name") == key:
+                      root.remove(node)
+              node = ET.SubElement(root, "string", {"name": key})
+              node.text = "FaceForge GZ"
+              tree.write(strings, encoding="utf-8", xml_declaration=True)
+          print("Launcher label set to FaceForge GZ without duplicating resources.")
           PY
 
       - name: Verify and preserve the three existing workshop images
