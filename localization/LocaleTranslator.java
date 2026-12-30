@@ -114,10 +114,18 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Grueso";
             return "Bold";
         }
-        if (normalized.equals("стрелба")) {
+        if (normalized.equals("стрелба") || normalized.equals("стрелци")
+                || normalized.equals("стрелци.") || normalized.equals("стрелки")
+                || normalized.equals("стрелки.") || normalized.equals("analog")) {
             if ("bg".equals(lang)) return "Аналогов";
             if ("es".equals(lang)) return "Analógico";
             return "Analog";
+        }
+        if (normalized.equals("digital") || normalized.equals("цифров")
+                || normalized.equals("цифровой") || normalized.equals("цифров.") ) {
+            if ("bg".equals(lang)) return "Цифров";
+            if ("es".equals(lang)) return "Digital";
+            return "Digital";
         }
         // Remaining editor labels reported by Bulgarian users.
         if (normalized.equals("night")) {
