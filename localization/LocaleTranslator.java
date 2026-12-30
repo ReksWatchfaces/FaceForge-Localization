@@ -115,6 +115,27 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Analógico";
             return "Analog";
         }
+        // Remaining editor labels reported by Bulgarian users.
+        if (normalized.equals("night")) {
+            if ("bg".equals(lang)) return "Нощен";
+            if ("es".equals(lang)) return "Nocturno";
+            return "Night";
+        }
+        if (normalized.equals("squares")) {
+            if ("bg".equals(lang)) return "Квадрати";
+            if ("es".equals(lang)) return "Cuadrados";
+            return "Squares";
+        }
+        if (normalized.equals("glowing")) {
+            if ("bg".equals(lang)) return "Светещ";
+            if ("es".equals(lang)) return "Brillante";
+            return "Glowing";
+        }
+        if (normalized.equals("капката") || normalized.equals("капля") || normalized.equals("drop")) {
+            if ("bg".equals(lang)) return "Капка";
+            if ("es".equals(lang)) return "Gota";
+            return "Drop";
+        }
         int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
         Properties map = load();
         if (map == null) return source;
