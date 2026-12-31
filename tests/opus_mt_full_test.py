@@ -97,7 +97,7 @@ def main():
     ap.add_argument("decoded",type=Path)
     ap.add_argument("--out",type=Path,default=Path("opus-mt-test-output"))
     ap.add_argument("--batch-size",type=int,default=12)
-    ap.add_argument("--languages",nargs="+",choices=tuple(MODELS),default=["bg","en","es"],help="Languages to translate; use en es to preserve an existing Bulgarian translation.")
+    ap.add_argument("--languages",nargs="+",choices=tuple(MODELS),default=["en","es"],help="Languages to translate; use en es to preserve an existing Bulgarian translation.")
     args=ap.parse_args()
     strings=extract(args.decoded)
     print(f"Extracted {len(strings)} unique UI strings using the FaceForge localization selector.",flush=True)
