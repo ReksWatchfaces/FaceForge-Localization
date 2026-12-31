@@ -7,7 +7,7 @@ from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 
 LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
-PLACEHOLDER = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]')
+PLACEHOLDER = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]|\[[A-Z][A-Z0-9_]*\]')
 MODELS = {"bg":"Helsinki-NLP/opus-mt-ru-bg","en":"Helsinki-NLP/opus-mt-ru-en","es":"Helsinki-NLP/opus-mt-ru-es"}
 
 def extract(root):
