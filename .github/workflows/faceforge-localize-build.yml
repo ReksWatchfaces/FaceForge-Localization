@@ -9,7 +9,7 @@ on:
       - '.github/scripts/smoke-test.sh'
       - '.github/workflows/faceforge-localize-build.yml'
 
-# Keep Gemini translation jobs serialized so free-tier requests are not multiplied.
+# Keep full localization builds serialized to protect the shared translation cache.
 concurrency:
   group: faceforge-localization-build
   cancel-in-progress: false
