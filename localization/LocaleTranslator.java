@@ -62,6 +62,8 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Mi esfera";
             return "My Number";
         }
+        // Normalize before any targeted locale lookup.
+        String normalized = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
         // Instructions screen: replace Russian headings with the selected app language.
         if (normalized.equals("инструкции") || normalized.equals("инструкция")
                 || normalized.equals("руководство") || normalized.equals("руководство пользователя")
@@ -73,7 +75,6 @@ public final class LocaleTranslator {
         }
         // Correct known FaceForge home-screen labels without changing the existing
         // translation catalogue or already translated strings.
-        String normalized = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
         if (normalized.equals("мой номер") || normalized.equals("мой циферблат")
                 || normalized.equals("my number") || normalized.equals("my dial")) {
             if ("bg".equals(lang)) return "Моят циферблат";
@@ -84,7 +85,7 @@ public final class LocaleTranslator {
                 || normalized.equals("набирателна работилница за циферблати")
                 || normalized.equals("набирательная мастерская")
                 || normalized.equals("dial workshop") || normalized.equals("watch face workshop")) {
-            if ("bg".equals(lang)) return "Майсторска работилница за циферблати";
+            if ("bg".equals(lang)) return "Майсторка работилница за циферблати";
             if ("es".equals(lang)) return "Taller de esferas";
             return "Watch Face Workshop";
         }
@@ -253,7 +254,7 @@ public final class LocaleTranslator {
         CharSequence label = node.getText();
         if (label == null) label = node.getContentDescription();
         String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
-        if (value.contains("майсторска работилница за циферблати") ||
+        if (value.contains("майсторка работилница за циферблати") ||
             value.contains("набирателна работилница за циферблати") ||
             value.contains("набирателна работилница") ||
             value.contains("работилница за циферблати") ||
