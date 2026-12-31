@@ -5,9 +5,9 @@ from pathlib import Path
 import torch
 from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
 
-LITERAL = re.compile(r'const-string(?:/jumbo)?\\s+([vp]\\d+),\\s*("(?:\\\\.|[^"\\\\])*")')
+LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
-PLACEHOLDER = re.compile(r"%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]|\\{[A-Za-z0-9_.-]+\\}|\\\\[nrt]")
+PLACEHOLDER = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]')
 MODELS = {"bg":"Helsinki-NLP/opus-mt-ru-bg","en":"Helsinki-NLP/opus-mt-ru-en","es":"Helsinki-NLP/opus-mt-ru-es"}
 
 def extract(root):
@@ -103,7 +103,7 @@ def main():
         w=csv.writer(f); w.writerow(["russian","bulgarian","english","spanish"])
         for s in strings: w.writerow([s,all_rows[s]["bg"],all_rows[s]["en"],all_rows[s]["es"]])
     metrics["issues"]=len(all_bad)
-    metrics["all_strings_translated"]=all(all_rows[s].get(x,"").strip() for x in ("bg","en","es")) for s in strings)
+    metrics["all_strings_translated"]=all(all(all_rows[s].get(x,"").strip() for x in ("bg","en","es")) for s in strings)
     metrics["total_model_seconds"]=round(sum(x["total_seconds"] for x in metrics["languages"].values()),1)
     (args.out/"opus-mt-metrics.json").write_text(json.dumps(metrics,ensure_ascii=False,indent=2),encoding="utf-8")
     (args.out/"opus-mt-issues.json").write_text(json.dumps(all_bad,ensure_ascii=False,indent=2),encoding="utf-8")
