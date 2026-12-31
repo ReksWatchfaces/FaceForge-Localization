@@ -278,25 +278,33 @@ public final class LocaleTranslator {
     }
 
 
-    private static Rect findAuthorCreditBounds(AccessibilityNodeInfo node) {
-        if (node == null) return null;
-        CharSequence label = node.getText();
-        if (label == null) label = node.getContentDescription();
+    /**
+     * Finds the translator credit in the real Android view hierarchy.
+     * AccessibilityNodeInfo created for the decor view describes only that node;
+     * it does not recursively expose the visible child views. The previous
+     * implementation therefore never found the credit on the home screen.
+     */
+    private static Rect findAuthorCreditBounds(View view) {
+        if (view == null) return null;
+        CharSequence label = null;
+        if (view instanceof TextView) label = ((TextView) view).getText();
+        if (label == null) label = view.getContentDescription();
         String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
         if (value.contains("превод: георги захариев")
                 || value.contains("translated by georgi zahariev")
                 || value.contains("traducido por georgi zahariev")) {
-            AccessibilityNodeInfo parent = node.getParent();
-            Rect bounds = new Rect();
-            (parent != null ? parent : node).getBoundsInScreen(bounds);
-            if (parent != null) parent.recycle();
+            int[] location = new int[2];
+            view.getLocationOnScreen(location);
+            Rect bounds = new Rect(location[0], location[1],
+                    location[0] + view.getWidth(), location[1] + view.getHeight());
             if (bounds.width() > 0 && bounds.height() > 0) return bounds;
         }
-        for (int i = 0; i < node.getChildCount(); i++) {
-            AccessibilityNodeInfo child = node.getChild(i);
-            Rect found = findAuthorCreditBounds(child);
-            if (child != null) child.recycle();
-            if (found != null) return found;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                Rect found = findAuthorCreditBounds(group.getChildAt(i));
+                if (found != null) return found;
+            }
         }
         return null;
     }
@@ -318,10 +326,9 @@ public final class LocaleTranslator {
         }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            AccessibilityNodeInfo info = null;
             try {
-                info = getRootView().createAccessibilityNodeInfo();
-                Rect bounds = findAuthorCreditBounds(info);
+                // Walk the actual view tree; do not rely on accessibility snapshots.
+                Rect bounds = findAuthorCreditBounds(getRootView());
                 // The artwork belongs below the persistent translator credit, not on the workshop tile.
                 if (bounds == null) {
                     postInvalidateDelayed(400);
@@ -359,13 +366,11 @@ public final class LocaleTranslator {
                 postInvalidateDelayed(1500);
             } catch (Exception ignored) {
                 postInvalidateDelayed(700);
-            } finally {
-                if (info != null) info.recycle();
             }
         }
     }
 
-    /** Shows the approved localized translator-credit dialog once after installation. */
+    /** Shows the approved localized translator-credit dialog once after installation.
     public static void showWelcome(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         SharedPreferences prefs = activity.getSharedPreferences("faceforge_localization", Context.MODE_PRIVATE);
