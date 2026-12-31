@@ -19,7 +19,7 @@ def issues(src,dst):
     letters=sum(c.isalpha() for c in dst)
     latin=sum('LATIN' in __import__('unicodedata').name(c,'') for c in dst if c.isalpha())
     # Latin identifiers, device/model names, code fragments and accepted brand names are intentional.
-    technical = bool(re.search(r'(?:\b(?:lume|secondHand|secondMode|twelveHour|digitalSeconds|accentTime|glyph|widgetScale|widgets|kind|on|look|spot|Watch Face Format|FaceForge|Balance|GTR|GTS|T-Rex|Cheetah|Moscow|Tokyo)\b|\|)', dst, re.I))
+    technical = bool(re.search(r'(?:\b(?:lume|secondHand|secondMode|twelveHour|digitalSeconds|accentTime|glyph|widgetScale|widgets|kind|on|look|spot|Watch Face Format|FaceForge|Balance|GTR|GTS|T-Rex|Cheetah|Moscow|Tokyo|DAY_OF_WEEK|GIF)\b|\|)', dst, re.I))
     if letters>3 and latin>letters*.55 and re.search(r'[А-Яа-я]',src) and not technical:
         out.append("mostly_latin")
     return out
