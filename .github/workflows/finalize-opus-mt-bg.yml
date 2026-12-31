@@ -1,0 +1,38 @@
+name: Finalize Bulgarian OPUS-MT translation
+on:
+  workflow_dispatch:
+  push:
+    branches: [opus-mt-full-test]
+    paths:
+      - 'tests/finalize_opus_mt_bg.py'
+      - '.github/workflows/finalize-opus-mt-bg.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  finalize-bg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download selective repair result
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          gh run download 53007193784 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge-Bulgarian-Selective-Repair --dir input
+          test -s input/opus-mt-bg-repaired.csv
+      - name: Install OPUS-MT runtime
+        run: python -m pip install --upgrade pip torch transformers sentencepiece sacremoses
+      - name: Retry flagged rows as complete strings
+        run: python tests/finalize_opus_mt_bg.py input/opus-mt-bg-repaired.csv --out bg-final-output --batch-size 8
+      - name: Upload final Bulgarian CSV and QA report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-Bulgarian-Final-QA
+          path: bg-final-output/
+          if-no-files-found: warn
+          retention-days: 30
