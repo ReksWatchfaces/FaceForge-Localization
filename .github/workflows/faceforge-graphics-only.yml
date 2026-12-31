@@ -127,8 +127,8 @@ jobs:
           from pathlib import Path
           p = Path("decoded/smali_classes2/ru/sheriff79/faceforge/ui/AiScreenKt.smali")
           s = p.read_text(encoding="utf-8")
-          needle = "    invoke-static {v14, v1, v0, v7, v13}, Lru/sheriff79/faceforge/render/FaceRenderer;->render$default(Lru/sheriff79/faceforge/render/FaceRenderer;Lru/sheriff79/faceforge/core/Face;Lru/sheriff79/faceforge/core/Sample;II)Landroid/graphics/Bitmap;\\n\\n    .line 250\\n    move-result-object v0"
-          replacement = needle + "\\n\\n    invoke-static {v0}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;\\n\\n    move-result-object v0"
+          needle = "    invoke-static {v14, v1, v0, v7, v13}, Lru/sheriff79/faceforge/render/FaceRenderer;->render$default(Lru/sheriff79/faceforge/render/FaceRenderer;Lru/sheriff79/faceforge/core/Face;Lru/sheriff79/faceforge/core/Sample;II)Landroid/graphics/Bitmap;\n\n    .line 250\n    move-result-object v0"
+          replacement = needle + "\n\n    invoke-static {v0}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;\n\n    move-result-object v0"
           if needle not in s:
               raise SystemExit("Could not locate exact HeroCard FaceRenderer bitmap output; refusing to build an unchanged APK")
           s = s.replace(needle, replacement, 1)
