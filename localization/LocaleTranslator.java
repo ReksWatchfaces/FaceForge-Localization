@@ -219,10 +219,9 @@ public final class LocaleTranslator {
     }
 
     /** Replace the dynamically rendered watch bitmap in the home HeroCard with the phone-locale artwork. */
-    public static Bitmap replaceHeroBitmap(Bitmap original) {
+    public static Bitmap replaceHeroBitmap(Bitmap original, Context suppliedContext) {
         try {
-            Context context = appContext;
-            if (context == null) context = App.instance;
+            Context context = suppliedContext != null ? suppliedContext : appContext;
             if (context == null || original == null || original.isRecycled()) return original;
             String name = "bg".equals(language()) ? "faceforge_workshop_bg"
                 : ("es".equals(language()) ? "faceforge_workshop_es" : "faceforge_workshop_en");
