@@ -2,15 +2,6 @@
 # Reviewed terminology is enforced for every full BG/EN/ES build.
 # Rebuild trigger: verify complete FaceForge GZ localization package.
 import argparse, base64, json, pathlib, re, time, urllib.request, xml.etree.ElementTree as ET
-import argostranslate.translate
-# Argos/Stanza legacy tokenizer checkpoints use the pre-2.6 PyTorch serialization format.
-# The models are fetched from the official Argos model index.
-import torch
-_torch_load = torch.load
-def _argos_legacy_torch_load(*args, **kwargs):
-    kwargs["weights_only"] = False
-    return _torch_load(*args, **kwargs)
-torch.load = _argos_legacy_torch_load
 
 LIBRE_ENDPOINTS = ("https://translate.lotigara.ru/translate", "https://lt.vern.cc/translate", "https://lt.psf.lt/translate", "https://translate.foxhaven.cyou/translate", "https://libretranslate.pussthecat.org/translate", "https://libretranslate.esmailelbob.xyz/translate", "https://translate.mentality.rip/translate", "https://translate.argosopentech.com/translate", "https://translate.terraprint.co/translate")
 LANGS = ("bg", "en", "es")
@@ -124,6 +115,8 @@ def translate_all(strings, target, on_batch=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("decoded", type=pathlib.Path)
+    ap.add_argument("--translations-csv", type=pathlib.Path, required=True,
+                    help="Merged, verified Russian/Bulgarian/English/Spanish translations")
     args = ap.parse_args()
     root = args.decoded
     # Replace the old profile link everywhere it is stored as plain text.
@@ -182,33 +175,31 @@ def main():
                 unique.add(value)
     strings = sorted(unique)
     print(f"UI Russian occurrences: {len(occurrences)}; unique strings: {len(strings)}", flush=True)
-    cache_path = root.parent / "faceforge-translations-cache.json"
-    try:
-        cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
-    except Exception:
-        cache = {}
-    translations = {}
+    import csv
+    with args.translations_csv.open("r", encoding="utf-8-sig", newline="") as f:
+        translation_rows = list(csv.DictReader(f))
+    required_columns = {"russian", "bg", "en", "es"}
+    if not translation_rows or not required_columns.issubset(translation_rows[0]):
+        raise SystemExit("Merged translation CSV must contain russian,bg,en,es columns")
+    by_source = {}
+    for row in translation_rows:
+        source = row["russian"]
+        if source in by_source:
+            raise SystemExit(f"Duplicate source string in translation CSV: {source[:120]}")
+        by_source[source] = row
+    missing = [source for source in strings if source not in by_source]
+    extra = set(by_source) - set(strings)
+    if missing or extra:
+        raise SystemExit(f"Translation CSV corpus mismatch: missing={len(missing)}, extra={len(extra)}")
+    translations = {
+        lang: {i: by_source[source][lang] for i, source in enumerate(strings)}
+        for lang in LANGS
+    }
     for lang in LANGS:
-        known = cache.get(lang, {})
-        # Refresh Bulgarian only: previous cached translations need correction.
-        missing = [source for source in strings if not known.get(source)]
-        if missing:
-            print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
-            def save_completed_batch(batch_values):
-                # Persist every completed batch so an interrupted Actions run
-                # never discards hours of already translated strings.
-                known.update({missing[i]: value for i, value in batch_values.items()})
-                cache[lang] = known
-                temporary_cache = cache_path.with_suffix(".tmp")
-                temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-                temporary_cache.replace(cache_path)
-            new_values = translate_all(missing, lang, on_batch=save_completed_batch)
-            known.update({source: new_values[i] for i, source in enumerate(missing)})
-            cache[lang] = known
-            cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-        else:
-            print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
-        translations[lang] = {i: known[source] for i, source in enumerate(strings)}
+        empty = [source for source in strings if not by_source[source][lang].strip()]
+        if empty:
+            raise SystemExit(f"Empty {lang} translations: {len(empty)}")
+    print(f"Loaded {len(strings)} existing translations for BG/EN/ES; Bulgarian was reused, not regenerated.", flush=True)
     # Human-reviewed FaceForge terminology overrides. These are applied after
     # machine translation so known UI terms remain consistent in all locales.
     reviewed = {

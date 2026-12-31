@@ -16,6 +16,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
@@ -150,34 +151,70 @@ jobs:
           install -D localization/esp.png decoded/res/drawable-nodpi/faceforge_workshop_es.png
           sha256sum decoded/res/drawable-nodpi/faceforge_workshop_{bg,en,es}.png
 
-      - name: Restore translation cache
-        uses: actions/cache/restore@v4
-        with:
-          path: faceforge-translations-cache.json
-          key: faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
-          restore-keys: |
-            faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-
-            faceforge-translations-v1-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}
-
-      - name: Set up Python for offline translation
+      - name: Set up Python for translation merge
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install Argos Translate and language models
+      - name: Download verified Bulgarian and existing English/Spanish translations
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python -m pip install --upgrade pip argostranslate
+          gh run download 53032723735 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge-Bulgarian-Final-QA --dir bg-final
+          gh run download 52944187984 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge --dir existing-locales
           python - <<'PY'
-          import argostranslate.package
-          argostranslate.package.update_package_index()
-          available = argostranslate.package.get_available_packages()
-          required = [('ru','en'), ('en','bg'), ('en','es')]
-          for source, target in required:
-              package = next((p for p in available if p.from_code == source and p.to_code == target), None)
-              if package is None:
-                  raise SystemExit(f"Missing Argos model {source}->{target}")
-              print(f"Installing {source}->{target}: {package.package_version}", flush=True)
-              argostranslate.package.install_from_path(package.download())
+          import csv, re, collections
+          from pathlib import Path
+          bg_path = Path("bg-final/opus-mt-bg-final.csv")
+          review_path = Path("existing-locales/faceforge-localization-review.csv")
+          def read(path):
+              with path.open(encoding="utf-8-sig", newline="") as f:
+                  return list(csv.DictReader(f))
+          bg_rows = read(bg_path)
+          review_rows = read(review_path)
+          bg = {r["russian"]: r["bg"] for r in bg_rows}
+          review = {r["russian"]: r for r in review_rows}
+          if len(bg) != 4001 or len(review) != 4001:
+              raise SystemExit(f"Expected 4001 rows; BG={len(bg)}, EN/ES={len(review)}")
+          if set(bg) != set(review):
+              raise SystemExit("Bulgarian and existing EN/ES source corpora do not match")
+          # Repair the three expression rows where the old EN/ES export damaged runtime identifiers.
+          overrides = {
+              '(([YEAR] % 4 == 0 && [YEAR] % 100 != 0) || [YEAR] % 400 == 0) ? "високосный" : ""': {
+                  "english": '(([YEAR] % 4 == 0 && [YEAR] % 100 != 0) || [YEAR] % 400 == 0) ? "leap year" : ""',
+                  "spanish": '(([YEAR] % 4 == 0 && [YEAR] % 100 != 0) || [YEAR] % 400 == 0) ? "año bisiesto" : ""',
+              },
+              '([AMPM_STATE] == 0 ? "утро" : "вечер")': {
+                  "english": '([AMPM_STATE] == 0 ? "morning" : "evening")',
+                  "spanish": '([AMPM_STATE] == 0 ? "mañana" : "tarde")',
+              },
+              '([DAY_OF_WEEK] == 1 ? "вс" : ([DAY_OF_WEEK] == 2 ? "пн" : ([DAY_OF_WEEK] == 3 ? "вт" : ([DAY_OF_WEEK] == 4 ? "ср" : ([DAY_OF_WEEK] == 5 ? "чт" : ([DAY_OF_WEEK] == 6 ? "пт" : "сб"))))))': {
+                  "english": '([DAY_OF_WEEK] == 1 ? "Sun" : ([DAY_OF_WEEK] == 2 ? "Mon" : ([DAY_OF_WEEK] == 3 ? "Tue" : ([DAY_OF_WEEK] == 4 ? "Wed" : ([DAY_OF_WEEK] == 5 ? "Thu" : ([DAY_OF_WEEK] == 6 ? "Fri" : "Sat"))))))',
+                  "spanish": '([DAY_OF_WEEK] == 1 ? "dom" : ([DAY_OF_WEEK] == 2 ? "lun" : ([DAY_OF_WEEK] == 3 ? "mar" : ([DAY_OF_WEEK] == 4 ? "mié" : ([DAY_OF_WEEK] == 5 ? "jue" : ([DAY_OF_WEEK] == 6 ? "vie" : "sáb"))))))',
+              },
+          }
+          for source, values in overrides.items():
+              if source not in review:
+                  raise SystemExit(f"Expected expression row not found: {source}")
+              review[source]["english"] = values["english"]
+              review[source]["spanish"] = values["spanish"]
+          token = re.compile(r'%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]|\\{[A-Za-z0-9_.-]+\\}|\\\\[nrt]|\\[[A-Z][A-Z0-9_]*\\]')
+          output = Path("faceforge-opus-mt-translations.csv")
+          with output.open("w", encoding="utf-8-sig", newline="") as f:
+              writer = csv.DictWriter(f, fieldnames=["russian", "bg", "en", "es"])
+              writer.writeheader()
+              for source in sorted(bg):
+                  row = {"russian": source, "bg": bg[source],
+                         "en": review[source]["english"], "es": review[source]["spanish"]}
+                  if any(not row[k].strip() for k in ("bg", "en", "es")):
+                      raise SystemExit(f"Empty translation for source: {source[:120]}")
+                  source_tokens = collections.Counter(token.findall(source))
+                  for lang in ("bg", "en", "es"):
+                      target_tokens = collections.Counter(token.findall(row[lang]))
+                      if any(target_tokens[t] < count for t, count in source_tokens.items()):
+                          raise SystemExit(f"Placeholder mismatch in {lang}: {source[:160]}")
+                  writer.writerow(row)
+          print("Merged 4001 rows: final Bulgarian Run 9 + existing English/Spanish; corrected 3 expression rows.")
           PY
 
       - name: Check localization script syntax
@@ -186,14 +223,7 @@ jobs:
 
       - name: Translate UI and patch locale-aware lookups
         run: |
-          python scripts/localize_faceforge.py decoded
-
-      - name: Save translation cache
-        if: always() && hashFiles('faceforge-translations-cache.json') != ''
-        uses: actions/cache/save@v4
-        with:
-          path: faceforge-translations-cache.json
-          key: faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
+          python scripts/localize_faceforge.py decoded --translations-csv faceforge-opus-mt-translations.csv
 
       - name: Compile runtime locale helper
         run: |
