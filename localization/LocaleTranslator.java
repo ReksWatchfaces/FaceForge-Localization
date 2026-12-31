@@ -338,10 +338,20 @@ public final class LocaleTranslator {
         private Bitmap artwork;
         private RectF bounds = new RectF();
         private final float density;
+        private float offsetX;
+        private float offsetY;
+        private float downX;
+        private float downY;
+        private float startOffsetX;
+        private float startOffsetY;
+        private boolean dragging;
 
         HomePromoBanner(Context context) {
             super(context);
             density = context.getResources().getDisplayMetrics().density;
+            SharedPreferences prefs = context.getSharedPreferences("faceforge_ui", Context.MODE_PRIVATE);
+            offsetX = prefs.getFloat("promo_offset_x", 0f);
+            offsetY = prefs.getFloat("promo_offset_y", 0f);
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
             loadArtwork();
         }
@@ -376,8 +386,10 @@ public final class LocaleTranslator {
             float scale = Math.min(maxW / artwork.getWidth(), maxH / artwork.getHeight());
             float w = artwork.getWidth() * scale;
             float h = artwork.getHeight() * scale;
-            float left = (getWidth() - w) / 2f;
-            float top = getHeight() - h - 58 * density;
+            float left = (getWidth() - w) / 2f + offsetX;
+            float top = getHeight() - h - 58 * density + offsetY;
+            left = Math.max(0f, Math.min(left, Math.max(0f, getWidth() - w)));
+            top = Math.max(0f, Math.min(top, Math.max(0f, getHeight() - h)));
             bounds.set(left, top, left + w, top + h);
             canvas.save();
             android.graphics.Path clip = new android.graphics.Path();
@@ -388,16 +400,55 @@ public final class LocaleTranslator {
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) return bounds.contains(event.getX(), event.getY());
-            if (event.getAction() == MotionEvent.ACTION_UP && bounds.contains(event.getX(), event.getY())) {
-                try {
-                    getContext().startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://t.me/SamsungGalaxywatchBulgaria"))
-                        .setPackage("org.telegram.messenger.web"));
-                } catch (Exception ignored) {}
-                return true;
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (!bounds.contains(event.getX(), event.getY())) return false;
+                    downX = event.getX();
+                    downY = event.getY();
+                    startOffsetX = offsetX;
+                    startOffsetY = offsetY;
+                    dragging = false;
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    if (!isPressed()) return false;
+                    float dx = event.getX() - downX;
+                    float dy = event.getY() - downY;
+                    if (!dragging && (Math.abs(dx) > 8 * density || Math.abs(dy) > 8 * density)) dragging = true;
+                    if (dragging) {
+                        offsetX = startOffsetX + dx;
+                        offsetY = startOffsetY + dy;
+                        invalidate();
+                    }
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (!isPressed()) return false;
+                    if (dragging) {
+                        getContext().getSharedPreferences("faceforge_ui", Context.MODE_PRIVATE)
+                            .edit().putFloat("promo_offset_x", offsetX)
+                            .putFloat("promo_offset_y", offsetY).apply();
+                    } else {
+                        performClick();
+                    }
+                    dragging = false;
+                    setPressed(false);
+                    return true;
+                case MotionEvent.ACTION_CANCEL:
+                    dragging = false;
+                    setPressed(false);
+                    return true;
+                default:
+                    return true;
             }
-            return event.getAction() == MotionEvent.ACTION_MOVE && bounds.contains(event.getX(), event.getY());
+        }
+
+        @Override public boolean performClick() {
+            super.performClick();
+            try {
+                getContext().startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://t.me/SamsungGalaxywatchBulgaria"))
+                    .setPackage("org.telegram.messenger.web"));
+            } catch (Exception ignored) {}
+            return true;
         }
     }
 
