@@ -185,7 +185,6 @@ jobs:
           python -m py_compile scripts/localize_faceforge.py
 
       - name: Translate UI and patch locale-aware lookups
-        env:
         run: |
           python scripts/localize_faceforge.py decoded
 
