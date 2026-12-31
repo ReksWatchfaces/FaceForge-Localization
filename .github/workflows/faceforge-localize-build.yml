@@ -61,7 +61,7 @@ jobs:
           import re
           manifest = Path("decoded/AndroidManifest.xml")
           source = manifest.read_text(encoding="utf-8")
-          match = re.search(r'<application\\b[^>]*>', source)
+          match = re.search(r'<application\b[^>]*>', source)
           if not match:
               raise SystemExit("Android application element not found")
           tag = match.group(0)
@@ -77,16 +77,16 @@ jobs:
           manifest.write_text(source, encoding="utf-8")
           values = {
               "values": "Watch Face Workshop",
-              "values-bg": "Работилница за циферблати",
+              "values-bg": "Майсторска работилница за циферблати",
               "values-es": "Taller de esferas",
           }
           for folder, title in values.items():
               directory = Path("decoded/res") / folder
               directory.mkdir(parents=True, exist_ok=True)
               strings = directory / "strings.xml"
-              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
               element = f'<string name="{key}">{title}</string>'
-              pattern = rf'<string\\s+name="{re.escape(key)}"[^>]*>.*?</string>'
+              pattern = rf'<string\s+name="{re.escape(key)}"[^>]*>.*?</string>'
               if re.search(pattern, xml, flags=re.S):
                   xml = re.sub(pattern, element, xml, count=1, flags=re.S)
               else:
