@@ -141,12 +141,10 @@ def gemini_batch(items, target):
     raise RuntimeError(f"Gemini translation failed for {target}: {last_error}")
 
 def translate_all(strings, target, on_batch=None):
+    """Fast local Argos pass; Gemini reviews only objectively suspicious outputs."""
     result = {}
-    batch_size = 24
+    batch_size = 96
     batches = [list(enumerate(strings))[i:i+batch_size] for i in range(0, len(strings), batch_size)]
-    # Once every direct mirror has failed, stop retrying the same dead endpoints
-    # for all remaining batches and continue with the installed offline models.
-    libre_unavailable = False
     for completed, batch in enumerate(batches, 1):
         protected = {}
         parts = []
@@ -155,68 +153,49 @@ def translate_all(strings, target, on_batch=None):
             protected[idx] = tokens
             parts.append(f"FFLOC{idx:05d} {safe}")
         combined = "\n".join(parts)
-        # Prefer Gemini for new/missing strings; preserve cache entries and reviewed overrides.
-        if os.environ.get("GEMINI_API_KEY", "").strip():
-            try:
-                result.update(gemini_batch(batch, target))
-                if on_batch:
-                    on_batch({idx: result[idx] for idx, _ in batch})
-                if completed % 5 == 0:
-                    print(f"{target}: Gemini completed {completed}/{len(batches)} batches", flush=True)
-                continue
-            except Exception as exc:
-                # Do not silently downgrade translation quality after Gemini rate limits.
-                # Stop the run; successful batches have already been checkpointed to cache.
-                if "Gemini HTTP 429" in str(exc):
-                    raise RuntimeError(
-                        f"Gemini rate limit persisted for {target} batch {completed}; "
-                        "stopping safely so the next run can resume from cached batches."
-                    ) from exc
-                print(f"Gemini batch {completed} failed; using existing fallback translators: {exc}", flush=True)
-        if target == "bg" and not libre_unavailable:
-            try:
-                result.update(libre_batch(batch, target))
-                if completed % 5 == 0:
-                    print(f"{target}: direct translation completed {completed}/{len(batches)} batches", flush=True)
-                if on_batch:
-                    on_batch({idx: result[idx] for idx, _ in batch})
-                continue
-            except Exception as exc:
-                libre_unavailable = True
-                print(f"Direct RU->BG batch {completed} unavailable; disabling failed mirrors for remaining batches and using offline fallback: {exc}", flush=True)
-        # The installed models are ru->en and en->(bg|es), so translate in two hops.
         intermediate = argostranslate.translate.translate(combined, "ru", "en")
         translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
-        marker = re.compile(r"FFLOC(\d{5})")
-        matches = list(marker.finditer(translated))
+        matches = list(re.finditer(r"FFLOC(\d{5})", translated))
         expected = {idx for idx, _ in batch}
-        observed = [int(match.group(1)) for match in matches]
-        # Argos can occasionally rewrite marker digits. Accept a batch only if
-        # every marker is unique and belongs to this exact batch; otherwise
-        # retry each phrase independently instead of indexing an unknown key.
-        valid_markers = (len(matches) == len(batch)
-                         and len(set(observed)) == len(batch)
-                         and set(observed) == expected)
-        if valid_markers:
+        observed = [int(m.group(1)) for m in matches]
+        if len(matches) == len(batch) and len(set(observed)) == len(batch) and set(observed) == expected:
             for pos, match in enumerate(matches):
                 finish = matches[pos+1].start() if pos+1 < len(matches) else len(translated)
                 value = translated[match.end():finish].strip()
                 idx = int(match.group(1))
                 if value:
                     result[idx] = unprotect(value, protected[idx])
-        # If the tokenizer altered a marker, retry only this batch phrase by phrase.
-        if any(idx not in result for idx, _ in batch):
-            for idx, source in batch:
-                if idx in result:
-                    continue
+        for idx, source in batch:
+            if idx not in result:
                 safe, tokens = protect(source)
                 intermediate = argostranslate.translate.translate(safe, "ru", "en")
                 value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
                 result[idx] = unprotect(value, tokens)
+
+        def needs_review(source, value):
+            if not value or value.strip().casefold() == source.strip().casefold():
+                return True
+            if target in ("en", "es") and CYRILLIC.search(value):
+                return True
+            if PLACEHOLDER.sub("", source) and any(token not in value for token in PLACEHOLDER.findall(source)):
+                return True
+            if len(source.strip()) >= 8 and len(value.strip()) < 2:
+                return True
+            return False
+
+        review = [(idx, source) for idx, source in batch if needs_review(source, result[idx])]
+        if review and os.environ.get("GEMINI_API_KEY", "").strip() and os.environ.get("GEMINI_MODE", "review").lower() != "off":
+            for offset in range(0, len(review), 24):
+                subset = review[offset:offset+24]
+                try:
+                    result.update(gemini_batch(subset, target))
+                    print(f"{target}: Gemini reviewed {len(subset)} flagged strings in batch {completed}/{len(batches)}", flush=True)
+                except Exception as exc:
+                    print(f"{target}: Gemini review skipped for {len(subset)} strings: {exc}", flush=True)
         if on_batch:
-            on_batch({idx: result[idx] for idx, _ in batch if idx in result})
-        if completed % 5 == 0:
-            print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
+            on_batch({idx: result[idx] for idx, _ in batch})
+        if completed % 5 == 0 or completed == len(batches):
+            print(f"{target}: local Argos completed {completed}/{len(batches)} batches", flush=True)
     if len(result) != len(strings) or any(not v for v in result.values()):
         raise RuntimeError(f"Incomplete {target} translation: {len(result)}/{len(strings)}")
     return result
@@ -282,7 +261,7 @@ def main():
                 unique.add(value)
     strings = sorted(unique)
     print(f"UI Russian occurrences: {len(occurrences)}; unique strings: {len(strings)}", flush=True)
-    cache_path = root.parent / "faceforge-translations-cache.json"
+    cache_path = root.parent / "faceforge-translations-cache-v3.json"
     try:
         cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
     except Exception:
