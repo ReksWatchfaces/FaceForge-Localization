@@ -67,7 +67,7 @@ def translate_all(strings, lang, outdir, batch_size):
         for source in batch:
             saved=[]
             def sub(m):
-                token=f"ZZPH{len(saved):04d}ZZ"
+                token=f"ZZQPH{len(saved):04d}QZZ"
                 saved.append((token,m.group(0)))
                 return token
             protected.append(PLACEHOLDER.sub(sub,source))
