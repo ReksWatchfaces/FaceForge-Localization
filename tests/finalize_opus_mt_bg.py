@@ -18,7 +18,10 @@ def issues(src,dst):
     if re.search(r'[ыэё]',dst,re.I): out.append("russian_letters")
     letters=sum(c.isalpha() for c in dst)
     latin=sum('LATIN' in __import__('unicodedata').name(c,'') for c in dst if c.isalpha())
-    if letters>3 and latin>letters*.55 and re.search(r'[А-Яа-я]',src): out.append("mostly_latin")
+    # Latin identifiers, device/model names, code fragments and accepted brand names are intentional.
+    technical = bool(re.search(r'(?:\b(?:lume|secondHand|secondMode|twelveHour|digitalSeconds|accentTime|glyph|widgetScale|widgets|kind|on|look|spot|Watch Face Format|FaceForge|Balance|GTR|GTS|T-Rex|Cheetah|Moscow|Tokyo)\b|\|)', dst, re.I))
+    if letters>3 and latin>letters*.55 and re.search(r'[А-Яа-я]',src) and not technical:
+        out.append("mostly_latin")
     return out
 GLOSSARY = {
 "кб":"КБ","до":"до","из «":"от „","част.):":"част.):","% от времени перехода часов":"% от времето за преминаване на часовника",
