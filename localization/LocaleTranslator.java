@@ -246,8 +246,9 @@ public final class LocaleTranslator {
             if (root.findViewWithTag("faceforge-workshop-tile-frame") != null) return;
             WorkshopTileFrame frame = new WorkshopTileFrame(activity, language());
             frame.setTag("faceforge-workshop-tile-frame");
-            // Only the artwork region handles touches; the rest of the app stays interactive.
-            frame.setClickable(false);
+            // The overlay is a touch target only when ACTION_DOWN lands on the artwork bounds.
+            // Returning false elsewhere lets every original FaceForge control receive its touch.
+            frame.setClickable(true);
             frame.setFocusable(false);
             root.addView(frame, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -432,20 +433,24 @@ public final class LocaleTranslator {
                 float cardWidth = card.getWidth();
                 float cardHeight = card.getHeight();
 
-                // The right-hand circular watch-icon area: 58%-94% of card width
-                // and 25%-75% of card height, matching the original clock position.
-                float targetLeft = cardLocation[0] - frameLocation[0] + cardWidth * 0.58f;
-                float targetTop = cardLocation[1] - frameLocation[1] + cardHeight * 0.25f;
-                float targetWidth = cardWidth * 0.36f;
-                float targetHeight = cardHeight * 0.50f;
-                float side = Math.min(targetWidth, targetHeight);
-                float left = targetLeft + (targetWidth - side) / 2f;
-                float top = targetTop + (targetHeight - side) / 2f;
-                artworkBounds.set(left, top, left + side, top + side);
+                // Use most of the card's right-hand half, not just the old clock circle.
+                // The left-side title and description remain fully visible.
+                float left = cardLocation[0] - frameLocation[0] + cardWidth * 0.515f;
+                float top = cardLocation[1] - frameLocation[1] + cardHeight * 0.055f;
+                float right = cardLocation[0] - frameLocation[0] + cardWidth * 0.965f;
+                float bottom = cardLocation[1] - frameLocation[1] + cardHeight * 0.945f;
+                artworkBounds.set(left, top, right, bottom);
 
-                canvas.drawBitmap(artwork, null,
-                    new Rect((int) left, (int) top, (int) (left + side), (int) (top + side)),
-                    paint);
+                // The source artwork is square; fit it inside the expanded right-side
+                // area without distortion, maximizing readability while preserving margins.
+                float boxWidth = artworkBounds.width();
+                float boxHeight = artworkBounds.height();
+                float imageSide = Math.min(boxWidth, boxHeight);
+                float imageLeft = artworkBounds.centerX() - imageSide / 2f;
+                float imageTop = artworkBounds.centerY() - imageSide / 2f;
+                RectF imageRect = new RectF(imageLeft, imageTop,
+                    imageLeft + imageSide, imageTop + imageSide);
+                canvas.drawBitmap(artwork, null, imageRect, paint);
                 // Re-check the phone language periodically while the home screen stays open.
                 postInvalidateDelayed(1000);
             } catch (Exception ignored) {
