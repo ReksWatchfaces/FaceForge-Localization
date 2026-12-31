@@ -80,13 +80,13 @@ jobs:
               directory = Path("decoded/res") / folder
               directory.mkdir(parents=True, exist_ok=True)
               strings = directory / "strings.xml"
-              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\\n<resources>\\n</resources>\\n'
+              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
               element = f'<string name="{key}">FaceForge GZ</string>'
               pattern = rf'<string\s+name="{re.escape(key)}"[^>]*>.*?</string>'
               if re.search(pattern, xml, flags=re.S):
                   xml = re.sub(pattern, element, xml, count=1, flags=re.S)
               else:
-                  xml = xml.replace("</resources>", f"    {element}\\n</resources>")
+                  xml = xml.replace("</resources>", f"    {element}\n</resources>")
               strings.write_text(xml, encoding="utf-8")
           print(f"Android launcher label set to FaceForge GZ in all locales (resource: {key})")
           PY
