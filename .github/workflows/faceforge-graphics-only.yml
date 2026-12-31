@@ -121,26 +121,28 @@ jobs:
           echo "Base translations and all other application resources are retained."
           echo "This graphics-only workflow does not rerun the full translation pass."
 
-      - name: Patch the actual Compose HeroCard bitmap output
+      - name: Add the footer banner to the existing home screen (no editor changes)
         run: |
           python - <<'PY'
           from pathlib import Path
-          p = Path("decoded/smali_classes2/ru/sheriff79/faceforge/ui/AiScreenKt.smali")
+          import re
+          p = Path("decoded/smali_classes2/ru/sheriff79/faceforge/MainActivity.smali")
           s = p.read_text(encoding="utf-8")
-          marker = "invoke-static {v14, v1, v0, v7, v13}, Lru/sheriff79/faceforge/render/FaceRenderer;->render$default"
-          start = s.find(marker)
-          if start < 0:
-              raise SystemExit("HeroCard renderer call not found; refusing to build unchanged APK")
-          result = s.find("move-result-object v0", start)
-          if result < 0 or result - start > 1200:
-              raise SystemExit("HeroCard bitmap result not found; refusing to build unchanged APK")
-          end = result + len("move-result-object v0")
-          insertion = "\n\n    sget-object v7, Lru/sheriff79/faceforge/App;->instance:Lru/sheriff79/faceforge/App;\n\n    invoke-static {v0, v7}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;Landroid/content/Context;)Landroid/graphics/Bitmap;\n\n    move-result-object v0"
-          if "LocaleTranslator;->replaceHeroBitmap" in s:
-              raise SystemExit("HeroCard patch already present; refusing duplicate patch")
-          s = s[:end] + insertion + s[end:]
-          p.write_text(s, encoding="utf-8")
-          print("Patched HeroCard generated Bitmap directly; no title/text lookup and no overlay.")
+          method = re.search(r"(?m)^\\.method[^\\n]* onCreate\\(Landroid/os/Bundle;\\)V\\n", s)
+          if not method:
+              raise SystemExit("MainActivity.onCreate(Bundle) not found")
+          end = s.find(".end method", method.end())
+          body = s[method.start():end]
+          call = "LocaleTranslator;->installHomePromoBanner(Landroid/app/Activity;)V"
+          if call not in body:
+              anchor = re.search(r"(?m)^\\s*invoke-super \\{p0, p1\\}, [^\\n]*->onCreate\\(Landroid/os/Bundle;\\)V\\s*$", body)
+              if not anchor:
+                  raise SystemExit("Activity onCreate super call not found")
+              at = method.start() + anchor.end()
+              insertion = "\\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->installHomePromoBanner(Landroid/app/Activity;)V"
+              s = s[:at] + insertion + s[at:]
+              p.write_text(s, encoding="utf-8")
+          print("Installed only the footer banner hook; left HeroCard/editor code unchanged.")
           PY
 
       - name: Compile updated home-screen locale helper
