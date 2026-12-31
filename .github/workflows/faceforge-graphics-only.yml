@@ -125,13 +125,14 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
+          import re
           p = Path("decoded/smali_classes2/ru/sheriff79/faceforge/ui/AiScreenKt.smali")
           s = p.read_text(encoding="utf-8")
-          needle = "    invoke-static {v14, v1, v0, v7, v13}, Lru/sheriff79/faceforge/render/FaceRenderer;->render$default(Lru/sheriff79/faceforge/render/FaceRenderer;Lru/sheriff79/faceforge/core/Face;Lru/sheriff79/faceforge/core/Sample;II)Landroid/graphics/Bitmap;\n\n    .line 250\n    move-result-object v0"
-          replacement = needle + "\n\n    invoke-static {v0}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;\n\n    move-result-object v0"
-          if needle not in s:
+          pattern = r'(invoke-static \{v14, v1, v0, v7, v13\}, Lru/sheriff79/faceforge/render/FaceRenderer;->render\$default\([^\n]*\)Landroid/graphics/Bitmap;\s+move-result-object v0)'
+          replacement = r'\1\n\n    invoke-static {v0}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;\n\n    move-result-object v0'
+          s, count = re.subn(pattern, replacement, s, count=1)
+          if count != 1:
               raise SystemExit("Could not locate exact HeroCard FaceRenderer bitmap output; refusing to build an unchanged APK")
-          s = s.replace(needle, replacement, 1)
           p.write_text(s, encoding="utf-8")
           print("Patched HeroCard generated Bitmap directly; no title/text lookup and no overlay.")
           PY
