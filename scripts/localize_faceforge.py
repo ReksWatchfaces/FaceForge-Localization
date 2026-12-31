@@ -97,7 +97,7 @@ def gemini_batch(items, target):
         method="POST"
     )
     last_error = None
-    for attempt in range(3):
+    for attempt in range(5):
         try:
             with urllib.request.urlopen(request, timeout=90) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -108,16 +108,36 @@ def gemini_batch(items, target):
             expected = {i for i, _ in items}
             if set(by_id) != expected or any(not by_id[i] for i in expected):
                 raise RuntimeError("Gemini returned missing, duplicate or empty translation rows")
+            # Stay below the Gemini free-tier request-per-minute ceiling.
+            time.sleep(5)
             return by_id
         except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="replace")[:600]
+            detail = exc.read().decode("utf-8", errors="replace")[:1200]
             last_error = RuntimeError(f"Gemini HTTP {exc.code}: {detail}")
             if exc.code not in (429, 500, 502, 503, 504):
                 break
+            retry_after = exc.headers.get("Retry-After", "")
+            wait_seconds = None
+            if retry_after:
+                try:
+                    wait_seconds = float(retry_after)
+                except ValueError:
+                    pass
+            if wait_seconds is None:
+                match = re.search(r"retry in\\s+([0-9.]+)\\s*s", detail, flags=re.I)
+                if match:
+                    wait_seconds = float(match.group(1))
+            if wait_seconds is None:
+                wait_seconds = min(60, 2 ** (attempt + 1))
+            if attempt < 4:
+                time.sleep(min(120, max(5, wait_seconds + 1)))
+                continue
         except Exception as exc:
             last_error = exc
-        if attempt < 2:
-            time.sleep(2 ** attempt)
+            if attempt < 4:
+                time.sleep(min(30, 2 ** (attempt + 1)))
+                continue
+        break
     raise RuntimeError(f"Gemini translation failed for {target}: {last_error}")
 
 def translate_all(strings, target, on_batch=None):
