@@ -41,7 +41,21 @@ def translate_all(strings, lang, outdir, batch_size):
     print(f"Loading {model_id}",flush=True)
     t0=time.monotonic()
     tokenizer=AutoTokenizer.from_pretrained(model_id)
-    model=AutoModelForSeq2SeqLM.from_pretrained(model_id, torch_dtype=torch.float32)
+    # OPUS-MT's official Helsinki-NLP checkpoints use legacy PyTorch serialization.
+    # Transformers 5.x explicitly requests weights_only=True, which rejects this
+    # trusted legacy checkpoint format. Restrict the compatibility override to
+    # this allowlisted official model load, then immediately restore torch.load.
+    if not model_id.startswith("Helsinki-NLP/opus-mt-"):
+        raise RuntimeError(f"Refusing legacy checkpoint loading for untrusted model: {model_id}")
+    original_torch_load = torch.load
+    def load_trusted_legacy_checkpoint(*args, **kwargs):
+        kwargs["weights_only"] = False
+        return original_torch_load(*args, **kwargs)
+    torch.load = load_trusted_legacy_checkpoint
+    try:
+        model=AutoModelForSeq2SeqLM.from_pretrained(model_id, torch_dtype=torch.float32, trust_remote_code=False)
+    finally:
+        torch.load = original_torch_load
     model.eval()
     load_sec=time.monotonic()-t0
     translated=[]
