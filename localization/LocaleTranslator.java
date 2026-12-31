@@ -446,6 +446,8 @@ public final class LocaleTranslator {
                 canvas.drawBitmap(artwork, null,
                     new Rect((int) left, (int) top, (int) (left + side), (int) (top + side)),
                     paint);
+                // Re-check the phone language periodically while the home screen stays open.
+                postInvalidateDelayed(1000);
             } catch (Exception ignored) {
                 artworkBounds.setEmpty();
                 postInvalidateDelayed(500);
