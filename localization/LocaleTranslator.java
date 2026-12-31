@@ -222,6 +222,7 @@ public final class LocaleTranslator {
     public static Bitmap replaceHeroBitmap(Bitmap original) {
         try {
             Context context = appContext;
+            if (context == null) context = App.instance;
             if (context == null || original == null || original.isRecycled()) return original;
             String name = "bg".equals(language()) ? "faceforge_workshop_bg"
                 : ("es".equals(language()) ? "faceforge_workshop_es" : "faceforge_workshop_en");
