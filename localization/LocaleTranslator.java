@@ -692,3 +692,5 @@ public final class LocaleTranslator {
         @Override public int getOpacity(){return android.graphics.PixelFormat.TRANSLUCENT;}
     }
 }
+
+// Build trigger: HeroCard bitmap replacement uses the Application context fallback.
