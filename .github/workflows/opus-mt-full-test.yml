@@ -1,0 +1,38 @@
+name: OPUS-MT full FaceForge translation benchmark
+on:
+  push:
+    branches: [opus-mt-full-test]
+    paths:
+      - 'tests/opus_mt_full_test.py'
+      - '.github/workflows/opus-mt-full-test.yml'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Install Apktool
+        run: curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+      - name: Decode original FaceForge APK
+        run: |
+          test -s FaceForge_2.29_unprotected.apk
+          java -jar apktool.jar d -f FaceForge_2.29_unprotected.apk -o decoded
+          test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
+      - name: Install OPUS-MT runtime
+        run: python -m pip install --upgrade pip torch transformers sentencepiece sacremoses
+      - name: Translate the complete FaceForge UI corpus with OPUS-MT
+        run: python tests/opus_mt_full_test.py decoded --batch-size 12
+      - name: Upload full translation and benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-OPUS-MT-Full-Test
+          path: opus-mt-test-output/
+          if-no-files-found: warn
+          retention-days: 30
