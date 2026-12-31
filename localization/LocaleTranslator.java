@@ -223,8 +223,8 @@ public final class LocaleTranslator {
         try {
             Context context = suppliedContext != null ? suppliedContext : appContext;
             if (context == null || original == null || original.isRecycled()) return original;
-            String name = "bg".equals(language()) ? "faceforge_workshop_bg"
-                : ("es".equals(language()) ? "faceforge_workshop_es" : "faceforge_workshop_en");
+            String name = "bg".equals(language()) ? "faceforge_workshop_card"
+                : ("es".equals(language()) ? "faceforge_workshop_card" : "faceforge_workshop_card");
             int id = context.getResources().getIdentifier(name, "drawable", context.getPackageName());
             if (id == 0) return original;
             Bitmap artwork = BitmapFactory.decodeResource(context.getResources(), id);
@@ -283,6 +283,89 @@ public final class LocaleTranslator {
             root.addView(frame, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         });
+    }
+
+    /**
+     * Shows the localized promotional artwork in the free footer area of the home screen.
+     * It is deliberately separate from the workshop/editor preview and the three home cards.
+     */
+    public static void installHomePromoBanner(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> {
+            if (!(decor instanceof ViewGroup)) return;
+            ViewGroup root = (ViewGroup) decor;
+            if (root.findViewWithTag("faceforge-home-promo-banner") != null) return;
+            HomePromoBanner banner = new HomePromoBanner(activity);
+            banner.setTag("faceforge-home-promo-banner");
+            root.addView(banner, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        });
+    }
+
+    private static final class HomePromoBanner extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        private Bitmap artwork;
+        private RectF bounds = new RectF();
+        private final float density;
+
+        HomePromoBanner(Context context) {
+            super(context);
+            density = context.getResources().getDisplayMetrics().density;
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            loadArtwork();
+        }
+
+        private void loadArtwork() {
+            String idName = "faceforge_workshop_card";
+            int id = getResources().getIdentifier(idName, "drawable", getContext().getPackageName());
+            if (id == 0) return;
+            try {
+                android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+                options.inJustDecodeBounds = true;
+                BitmapFactory.decodeResource(getResources(), id, options);
+                int maxWidth = Math.max(1, (int)(getResources().getDisplayMetrics().widthPixels * 0.90f));
+                int maxHeight = (int)(112 * density);
+                int sample = 1;
+                while (options.outWidth / (sample * 2) >= maxWidth
+                        && options.outHeight / (sample * 2) >= maxHeight) sample *= 2;
+                options.inJustDecodeBounds = false;
+                options.inSampleSize = sample;
+                options.inScaled = false;
+                artwork = BitmapFactory.decodeResource(getResources(), id, options);
+            } catch (Throwable ignored) { artwork = null; }
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            if (artwork == null || artwork.isRecycled()) return;
+            float maxW = getWidth() * 0.90f;
+            float maxH = 112 * density;
+            float scale = Math.min(maxW / artwork.getWidth(), maxH / artwork.getHeight());
+            float w = artwork.getWidth() * scale;
+            float h = artwork.getHeight() * scale;
+            float left = (getWidth() - w) / 2f;
+            float top = getHeight() - h - 58 * density;
+            bounds.set(left, top, left + w, top + h);
+            canvas.save();
+            android.graphics.Path clip = new android.graphics.Path();
+            clip.addRoundRect(bounds, 14 * density, 14 * density, android.graphics.Path.Direction.CW);
+            canvas.clipPath(clip);
+            canvas.drawBitmap(artwork, null, bounds, paint);
+            canvas.restore();
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) return bounds.contains(event.getX(), event.getY());
+            if (event.getAction() == MotionEvent.ACTION_UP && bounds.contains(event.getX(), event.getY())) {
+                try {
+                    getContext().startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://t.me/SamsungGalaxywatchBulgaria")));
+                } catch (Exception ignored) {}
+                return true;
+            }
+            return event.getAction() == MotionEvent.ACTION_MOVE && bounds.contains(event.getX(), event.getY());
+        }
     }
 
     private static Rect findWorkshopBounds(AccessibilityNodeInfo node) {
@@ -405,8 +488,8 @@ public final class LocaleTranslator {
             artwork = null;
             lang = currentLanguage;
 
-            String imageName = "bg".equals(lang) ? "faceforge_workshop_bg"
-                : ("es".equals(lang) ? "faceforge_workshop_es" : "faceforge_workshop_en");
+            String imageName = "bg".equals(lang) ? "faceforge_workshop_card"
+                : ("es".equals(lang) ? "faceforge_workshop_card" : "faceforge_workshop_card");
             int imageId = getResources().getIdentifier(
                 imageName, "drawable", getContext().getPackageName());
             if (imageId != 0) {
