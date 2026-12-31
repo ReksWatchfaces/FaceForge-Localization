@@ -198,6 +198,67 @@ public final class LocaleTranslator {
         });
     }
 
+    /**
+     * Adds a compact Telegram promo card in the free bottom area of the home screen.
+     * It is anchored above the system navigation bar and does not overlap the workshop/editor tile.
+     * Image assets can replace the localized text content once the three approved images are supplied.
+     */
+    public static void installTelegramPromoBanner(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> {
+            if (!(decor instanceof ViewGroup)) return;
+            ViewGroup root = (ViewGroup) decor;
+            if (root.findViewWithTag("faceforge-telegram-promo-banner") != null) return;
+
+            String lang = language();
+            float d = activity.getResources().getDisplayMetrics().density;
+            FrameLayout host = new FrameLayout(activity);
+            host.setTag("faceforge-telegram-promo-banner");
+            host.setClickable(false);
+            host.setFocusable(false);
+
+            TextView card = new TextView(activity);
+            card.setGravity(Gravity.CENTER);
+            card.setText("bg".equals(lang)
+                ? "FaceForge GZ  •  Общност в Telegram  →"
+                : ("es".equals(lang)
+                    ? "FaceForge GZ  •  Comunidad en Telegram  →"
+                    : "FaceForge GZ  •  Telegram Community  →"));
+            card.setTextColor(Color.WHITE);
+            card.setTextSize(15);
+            card.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            card.setMaxLines(2);
+            card.setPadding((int)(16*d), (int)(12*d), (int)(16*d), (int)(12*d));
+            GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.rgb(238, 92, 48), Color.rgb(116, 67, 220), Color.rgb(49, 87, 190)});
+            bg.setCornerRadius(20*d);
+            bg.setStroke((int)Math.max(1, d), Color.argb(110, 255, 255, 255));
+            card.setBackground(bg);
+            card.setElevation(8*d);
+            card.setClickable(true);
+            card.setFocusable(true);
+            card.setOnClickListener(v -> {
+                try {
+                    activity.startActivity(new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://t.me/SamsungGalaxywatchBulgaria")));
+                } catch (Exception ignored) {}
+            });
+
+            FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int)(64*d), Gravity.BOTTOM);
+            cardLp.leftMargin = (int)(18*d);
+            cardLp.rightMargin = (int)(18*d);
+            cardLp.bottomMargin = (int)(34*d);
+            host.addView(card, cardLp);
+
+            root.addView(host, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        });
+    }
+
     private static Rect findWorkshopBounds(AccessibilityNodeInfo node) {
         if (node == null) return null;
         CharSequence label = node.getText();
