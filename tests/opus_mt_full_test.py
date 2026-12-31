@@ -97,6 +97,7 @@ def main():
     ap.add_argument("decoded",type=Path)
     ap.add_argument("--out",type=Path,default=Path("opus-mt-test-output"))
     ap.add_argument("--batch-size",type=int,default=12)
+    ap.add_argument("--languages",nargs="+",choices=tuple(MODELS),default=["bg","en","es"],help="Languages to translate; use en es to preserve an existing Bulgarian translation.")
     args=ap.parse_args()
     strings=extract(args.decoded)
     print(f"Extracted {len(strings)} unique UI strings using the FaceForge localization selector.",flush=True)
@@ -106,7 +107,7 @@ def main():
     all_rows={s:{"russian":s} for s in strings}
     metrics={"unique_strings":len(strings),"languages":{}}
     all_bad=[]
-    for lang in ("bg","en","es"):
+    for lang in args.languages:
         values,stats,bad=translate_all(strings,lang,args.out,args.batch_size)
         metrics["languages"][lang]=stats
         all_bad.extend(bad)
@@ -117,7 +118,8 @@ def main():
         w=csv.writer(f); w.writerow(["russian","bulgarian","english","spanish"])
         for s in strings: w.writerow([s,all_rows[s]["bg"],all_rows[s]["en"],all_rows[s]["es"]])
     metrics["issues"]=len(all_bad)
-    metrics["all_strings_translated"]=all(all(all_rows[s].get(x,"").strip() for x in ("bg","en","es")) for s in strings)
+    metrics["languages_requested"]=args.languages
+    metrics["all_strings_translated"]=all(all(all_rows[s].get(x,"").strip() for x in args.languages) for s in strings)
     metrics["total_model_seconds"]=round(sum(x["total_seconds"] for x in metrics["languages"].values()),1)
     (args.out/"opus-mt-metrics.json").write_text(json.dumps(metrics,ensure_ascii=False,indent=2),encoding="utf-8")
     (args.out/"opus-mt-issues.json").write_text(json.dumps(all_bad,ensure_ascii=False,indent=2),encoding="utf-8")
