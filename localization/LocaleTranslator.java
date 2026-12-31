@@ -392,7 +392,8 @@ public final class LocaleTranslator {
             if (event.getAction() == MotionEvent.ACTION_UP && bounds.contains(event.getX(), event.getY())) {
                 try {
                     getContext().startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://t.me/SamsungGalaxywatchBulgaria")));
+                        Uri.parse("https://t.me/SamsungGalaxywatchBulgaria"))
+                        .setPackage("org.telegram.messenger.web"));
                 } catch (Exception ignored) {}
                 return true;
             }
@@ -623,7 +624,8 @@ public final class LocaleTranslator {
                 if (activate) {
                     try {
                         Intent intent = new Intent(Intent.ACTION_VIEW,
-                            Uri.parse("https://t.me/SamsungGalaxywatchBulgaria"));
+                            Uri.parse("https://t.me/SamsungGalaxywatchBulgaria"))
+                            .setPackage("org.telegram.messenger.web");
                         getContext().startActivity(intent);
                     } catch (Exception ignored) {}
                     performClick();
