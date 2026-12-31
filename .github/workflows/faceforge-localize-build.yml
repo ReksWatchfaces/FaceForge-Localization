@@ -138,6 +138,15 @@ jobs:
           test -s decoded/res/drawable-en-nodpi/faceforge_workshop_card.png
           test -s decoded/res/drawable-es-nodpi/faceforge_workshop_card.png
 
+      - name: Install BG, EN and ES footer artwork for the home screen
+        run: |
+          set -euxo pipefail
+          mkdir -p decoded/res/drawable-nodpi
+          install -D localization/bg.png decoded/res/drawable-nodpi/faceforge_workshop_bg.png
+          install -D localization/eng.png decoded/res/drawable-nodpi/faceforge_workshop_en.png
+          install -D localization/esp.png decoded/res/drawable-nodpi/faceforge_workshop_es.png
+          sha256sum decoded/res/drawable-nodpi/faceforge_workshop_{bg,en,es}.png
+
       - name: Restore translation cache
         uses: actions/cache/restore@v4
         with:
