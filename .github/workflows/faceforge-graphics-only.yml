@@ -1,4 +1,5 @@
 name: Patch FaceForge 2.29 graphics and app name (no retranslation)
+# Rebuild from the last fully translated APK; never run localization here.
 run-name: FaceForge GZ graphics-only rebuild
 
 on:
