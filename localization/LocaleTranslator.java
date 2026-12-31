@@ -408,6 +408,7 @@ public final class LocaleTranslator {
                     startOffsetX = offsetX;
                     startOffsetY = offsetY;
                     dragging = false;
+                    setPressed(true);
                     return true;
                 case MotionEvent.ACTION_MOVE:
                     if (!isPressed()) return false;
