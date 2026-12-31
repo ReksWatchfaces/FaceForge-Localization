@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Reviewed terminology is enforced for every full BG/EN/ES build.
 # Rebuild trigger: verify complete FaceForge GZ localization package.
-import argparse, base64, json, pathlib, re, time, urllib.request, xml.etree.ElementTree as ET
+import argparse, base64, json, os, pathlib, re, time, urllib.error, urllib.request, xml.etree.ElementTree as ET
 import argostranslate.translate
 # Argos/Stanza legacy tokenizer checkpoints use the pre-2.6 PyTorch serialization format.
 # The models are fetched from the official Argos model index.
@@ -58,6 +58,63 @@ def libre_batch(items, target):
             print(f"Translation mirror {endpoint} unavailable: {exc}", flush=True)
     raise RuntimeError(f"All LibreTranslate mirrors failed for {target}: {last_error}")
 
+def gemini_batch(items, target):
+    """Translate a small batch with Gemini; return None only when no key is configured."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None
+    language_names = {"bg": "Bulgarian", "en": "English", "es": "Spanish"}
+    indexed = [{"id": i, "text": text} for i, text in items]
+    prompt = (
+        "You are a professional software UI localization translator for a watch-face designer app. "
+        f"Translate each Russian source string into {language_names[target]}. "
+        "Use natural, concise UI terminology appropriate to watch faces, watch complications, "
+        "design tools and settings. Do not translate product names, code identifiers, file names, "
+        "API names or technical tokens. Preserve every placeholder/token exactly. "
+        "Do not add explanations. Return ONLY a valid JSON array of objects with keys id and text, "
+        "one output for every input id, in the same order.\n"
+        "Approved terminology: Стрелба (when it labels the watch-face type) = Analog / Аналогов; "
+        "Digital = Цифров; Hybrid = Хибриден; von in the model/background section = Фон.\n"
+        "Input JSON:\n" + json.dumps(indexed, ensure_ascii=False)
+    )
+    body = {
+        "contents": [{"parts": [{"text": prompt}]}],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+            "maxOutputTokens": 4096
+        }
+    }
+    request = urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+        method="POST"
+    )
+    last_error = None
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            text = payload["candidates"][0]["content"]["parts"][0]["text"].strip()
+            text = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", text, flags=re.I)
+            decoded = json.loads(text)
+            by_id = {int(row["id"]): str(row["text"]).strip() for row in decoded}
+            expected = {i for i, _ in items}
+            if set(by_id) != expected or any(not by_id[i] for i in expected):
+                raise RuntimeError("Gemini returned missing, duplicate or empty translation rows")
+            return by_id
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")[:600]
+            last_error = RuntimeError(f"Gemini HTTP {exc.code}: {detail}")
+            if exc.code not in (429, 500, 502, 503, 504):
+                break
+        except Exception as exc:
+            last_error = exc
+        if attempt < 2:
+            time.sleep(2 ** attempt)
+    raise RuntimeError(f"Gemini translation failed for {target}: {last_error}")
+
 def translate_all(strings, target, on_batch=None):
     result = {}
     batch_size = 24
@@ -73,6 +130,17 @@ def translate_all(strings, target, on_batch=None):
             protected[idx] = tokens
             parts.append(f"FFLOC{idx:05d} {safe}")
         combined = "\n".join(parts)
+        # Prefer Gemini for new/missing strings; preserve cache entries and reviewed overrides.
+        if os.environ.get("GEMINI_API_KEY", "").strip():
+            try:
+                result.update(gemini_batch(batch, target))
+                if on_batch:
+                    on_batch({idx: result[idx] for idx, _ in batch})
+                if completed % 5 == 0:
+                    print(f"{target}: Gemini completed {completed}/{len(batches)} batches", flush=True)
+                continue
+            except Exception as exc:
+                print(f"Gemini batch {completed} failed; using existing fallback translators: {exc}", flush=True)
         if target == "bg" and not libre_unavailable:
             try:
                 result.update(libre_batch(batch, target))
