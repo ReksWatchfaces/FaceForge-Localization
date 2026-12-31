@@ -47,7 +47,7 @@ def libre_batch(items, target):
         try:
             body = json.dumps({"q": prepared, "source": "ru", "target": target, "format": "text"}).encode("utf-8")
             req = urllib.request.Request(endpoint, data=body, headers={"Content-Type":"application/json","User-Agent":"FaceForge-Localization/1.0"})
-            with urllib.request.urlopen(req, timeout=90) as response:
+            with urllib.request.urlopen(req, timeout=25) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             translated = payload.get("translatedText")
             if not isinstance(translated, list) or len(translated) != len(items):
@@ -141,33 +141,48 @@ def gemini_batch(items, target):
     raise RuntimeError(f"Gemini translation failed for {target}: {last_error}")
 
 def translate_all(strings, target, on_batch=None):
-    """Use remote LibreTranslate batch requests first; Argos is the offline fallback."""
+    """Translate independent batches concurrently; keep Argos only as a failed-batch fallback."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
     result = {}
     batch_size = 96
     batches = [list(enumerate(strings))[i:i+batch_size] for i in range(0, len(strings), batch_size)]
+    translated_batches = {}
+    # Parallel requests avoid waiting for each public mirror/batch in sequence.
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {pool.submit(libre_batch, batch, target): number
+                   for number, batch in enumerate(batches, 1)}
+        for future in as_completed(futures):
+            number = futures[future]
+            try:
+                translated_batches[number] = future.result()
+                print(f"{target}: remote batch {number}/{len(batches)} completed", flush=True)
+            except Exception as exc:
+                translated_batches[number] = exc
+                print(f"{target}: remote batch {number}/{len(batches)} failed: {exc}", flush=True)
+
+    def needs_review(source, value):
+        if not value or value.strip().casefold() == source.strip().casefold():
+            return True
+        if target in ("en", "es") and CYRILLIC.search(value):
+            return True
+        if any(token not in value for token, _ in protect(source)[1]):
+            return True
+        if len(source.strip()) >= 8 and len(value.strip()) < 2:
+            return True
+        return False
+
     for completed, batch in enumerate(batches, 1):
-        try:
-            result.update(libre_batch(batch, target))
-            print(f"{target}: LibreTranslate completed batch {completed}/{len(batches)} ({len(batch)} strings)", flush=True)
-        except Exception as exc:
-            print(f"{target}: LibreTranslate batch failed; using local Argos fallback: {exc}", flush=True)
+        translated = translated_batches[completed]
+        if isinstance(translated, Exception):
+            print(f"{target}: using Argos fallback for failed batch {completed}", flush=True)
+            translated = {}
             for idx, source in batch:
                 safe, tokens = protect(source)
                 intermediate = argostranslate.translate.translate(safe, "ru", "en")
                 value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
-                result[idx] = unprotect(value, tokens)
-
-        def needs_review(source, value):
-            if not value or value.strip().casefold() == source.strip().casefold():
-                return True
-            if target in ("en", "es") and CYRILLIC.search(value):
-                return True
-            if any(token not in value for token, _ in protect(source)[1]):
-                return True
-            if len(source.strip()) >= 8 and len(value.strip()) < 2:
-                return True
-            return False
-
+                translated[idx] = unprotect(value, tokens)
+        result.update(translated)
         review = [(idx, source) for idx, source in batch if needs_review(source, result.get(idx, ""))]
         if review and os.environ.get("GEMINI_API_KEY", "").strip() and os.environ.get("GEMINI_MODE", "review").lower() != "off":
             for offset in range(0, len(review), 24):
@@ -176,7 +191,7 @@ def translate_all(strings, target, on_batch=None):
                     corrected = gemini_batch(subset, target)
                     if corrected:
                         result.update(corrected)
-                    print(f"{target}: Gemini reviewed {len(subset)} flagged strings in batch {completed}/{len(batches)}", flush=True)
+                    print(f"{target}: Gemini reviewed {len(subset)} flagged strings", flush=True)
                 except Exception as exc:
                     print(f"{target}: Gemini review skipped for {len(subset)} strings: {exc}", flush=True)
         if on_batch:
