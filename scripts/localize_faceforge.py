@@ -141,32 +141,17 @@ def gemini_batch(items, target):
     raise RuntimeError(f"Gemini translation failed for {target}: {last_error}")
 
 def translate_all(strings, target, on_batch=None):
-    """Fast local Argos pass; Gemini reviews only objectively suspicious outputs."""
+    """Use remote LibreTranslate batch requests first; Argos is the offline fallback."""
     result = {}
     batch_size = 96
     batches = [list(enumerate(strings))[i:i+batch_size] for i in range(0, len(strings), batch_size)]
     for completed, batch in enumerate(batches, 1):
-        protected = {}
-        parts = []
-        for idx, source in batch:
-            safe, tokens = protect(source)
-            protected[idx] = tokens
-            parts.append(f"FFLOC{idx:05d} {safe}")
-        combined = "\n".join(parts)
-        intermediate = argostranslate.translate.translate(combined, "ru", "en")
-        translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
-        matches = list(re.finditer(r"FFLOC(\d{5})", translated))
-        expected = {idx for idx, _ in batch}
-        observed = [int(m.group(1)) for m in matches]
-        if len(matches) == len(batch) and len(set(observed)) == len(batch) and set(observed) == expected:
-            for pos, match in enumerate(matches):
-                finish = matches[pos+1].start() if pos+1 < len(matches) else len(translated)
-                value = translated[match.end():finish].strip()
-                idx = int(match.group(1))
-                if value:
-                    result[idx] = unprotect(value, protected[idx])
-        for idx, source in batch:
-            if idx not in result:
+        try:
+            result.update(libre_batch(batch, target))
+            print(f"{target}: LibreTranslate completed batch {completed}/{len(batches)} ({len(batch)} strings)", flush=True)
+        except Exception as exc:
+            print(f"{target}: LibreTranslate batch failed; using local Argos fallback: {exc}", flush=True)
+            for idx, source in batch:
                 safe, tokens = protect(source)
                 intermediate = argostranslate.translate.translate(safe, "ru", "en")
                 value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
@@ -177,26 +162,26 @@ def translate_all(strings, target, on_batch=None):
                 return True
             if target in ("en", "es") and CYRILLIC.search(value):
                 return True
-            if PLACEHOLDER.sub("", source) and any(token not in value for token in PLACEHOLDER.findall(source)):
+            if any(token not in value for token, _ in protect(source)[1]):
                 return True
             if len(source.strip()) >= 8 and len(value.strip()) < 2:
                 return True
             return False
 
-        review = [(idx, source) for idx, source in batch if needs_review(source, result[idx])]
+        review = [(idx, source) for idx, source in batch if needs_review(source, result.get(idx, ""))]
         if review and os.environ.get("GEMINI_API_KEY", "").strip() and os.environ.get("GEMINI_MODE", "review").lower() != "off":
             for offset in range(0, len(review), 24):
                 subset = review[offset:offset+24]
                 try:
-                    result.update(gemini_batch(subset, target))
+                    corrected = gemini_batch(subset, target)
+                    if corrected:
+                        result.update(corrected)
                     print(f"{target}: Gemini reviewed {len(subset)} flagged strings in batch {completed}/{len(batches)}", flush=True)
                 except Exception as exc:
                     print(f"{target}: Gemini review skipped for {len(subset)} strings: {exc}", flush=True)
         if on_batch:
             on_batch({idx: result[idx] for idx, _ in batch})
-        if completed % 5 == 0 or completed == len(batches):
-            print(f"{target}: local Argos completed {completed}/{len(batches)} batches", flush=True)
-    if len(result) != len(strings) or any(not v for v in result.values()):
+    if len(result) != len(strings) or any(not result.get(i) for i in range(len(strings))):
         raise RuntimeError(f"Incomplete {target} translation: {len(result)}/{len(strings)}")
     return result
 
