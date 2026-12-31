@@ -9,6 +9,11 @@ on:
       - '.github/scripts/smoke-test.sh'
       - '.github/workflows/faceforge-localize-build.yml'
 
+# Keep Gemini translation jobs serialized so free-tier requests are not multiplied.
+concurrency:
+  group: faceforge-localization-build
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -174,6 +179,10 @@ jobs:
               print(f"Installing {source}->{target}: {package.package_version}", flush=True)
               argostranslate.package.install_from_path(package.download())
           PY
+
+      - name: Check localization script syntax
+        run: |
+          python -m py_compile scripts/localize_faceforge.py
 
       - name: Translate UI and patch locale-aware lookups
         env:
