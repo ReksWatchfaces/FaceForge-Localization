@@ -195,3 +195,5 @@ jobs:
             workshop-artwork-sha256.txt
           if-no-files-found: error
           retention-days: 30
+
+# HeroCard artwork is injected into the generated bitmap using the App context.
