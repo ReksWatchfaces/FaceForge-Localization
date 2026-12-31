@@ -153,10 +153,10 @@ jobs:
       - name: Restore translation cache
         uses: actions/cache/restore@v4
         with:
-          path: faceforge-translations-cache-v3.json
-          key: faceforge-translations-v3-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
+          path: faceforge-translations-cache.json
+          key: faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
           restore-keys: |
-            faceforge-translations-v3-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-
+            faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-
             faceforge-translations-v1-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}
 
       - name: Set up Python for offline translation
@@ -186,17 +186,15 @@ jobs:
 
       - name: Translate UI and patch locale-aware lookups
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_MODE: review
         run: |
           python scripts/localize_faceforge.py decoded
 
       - name: Save translation cache
-        if: always() && hashFiles('faceforge-translations-cache-v3.json') != ''
+        if: always() && hashFiles('faceforge-translations-cache.json') != ''
         uses: actions/cache/save@v4
         with:
-          path: faceforge-translations-cache-v3.json
-          key: faceforge-translations-v3-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
+          path: faceforge-translations-cache.json
+          key: faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
 
       - name: Compile runtime locale helper
         run: |
