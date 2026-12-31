@@ -128,18 +128,18 @@ jobs:
           import re
           p = Path("decoded/smali_classes2/ru/sheriff79/faceforge/MainActivity.smali")
           s = p.read_text(encoding="utf-8")
-          method = re.search(r"(?m)^\\.method[^\\n]* onCreate\\(Landroid/os/Bundle;\\)V\\n", s)
+          method = re.search(r"(?m)^\.method[^\n]* onCreate\(Landroid/os/Bundle;\)V\n", s)
           if not method:
               raise SystemExit("MainActivity.onCreate(Bundle) not found")
           end = s.find(".end method", method.end())
           body = s[method.start():end]
           call = "LocaleTranslator;->installHomePromoBanner(Landroid/app/Activity;)V"
           if call not in body:
-              anchor = re.search(r"(?m)^\\s*invoke-super \\{p0, p1\\}, [^\\n]*->onCreate\\(Landroid/os/Bundle;\\)V\\s*$", body)
+              anchor = re.search(r"(?m)^\s*invoke-super \{p0, p1\}, [^\n]*->onCreate\(Landroid/os/Bundle;\)V\s*$", body)
               if not anchor:
                   raise SystemExit("Activity onCreate super call not found")
               at = method.start() + anchor.end()
-              insertion = "\\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->installHomePromoBanner(Landroid/app/Activity;)V"
+              insertion = "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->installHomePromoBanner(Landroid/app/Activity;)V"
               s = s[:at] + insertion + s[at:]
               p.write_text(s, encoding="utf-8")
           print("Installed only the footer banner hook; left HeroCard/editor code unchanged.")
