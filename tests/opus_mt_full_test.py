@@ -103,7 +103,7 @@ def main():
         w=csv.writer(f); w.writerow(["russian","bulgarian","english","spanish"])
         for s in strings: w.writerow([s,all_rows[s]["bg"],all_rows[s]["en"],all_rows[s]["es"]])
     metrics["issues"]=len(all_bad)
-    metrics["all_strings_translated"]=all(len(all_rows[s].get(x,"").strip() for x in ("bg","en","es")) for s in strings)
+    metrics["all_strings_translated"]=all(all_rows[s].get(x,"").strip() for x in ("bg","en","es")) for s in strings)
     metrics["total_model_seconds"]=round(sum(x["total_seconds"] for x in metrics["languages"].values()),1)
     (args.out/"opus-mt-metrics.json").write_text(json.dumps(metrics,ensure_ascii=False,indent=2),encoding="utf-8")
     (args.out/"opus-mt-issues.json").write_text(json.dumps(all_bad,ensure_ascii=False,indent=2),encoding="utf-8")
