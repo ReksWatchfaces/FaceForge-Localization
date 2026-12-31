@@ -50,8 +50,8 @@ def main():
         ids=todo[pos:pos+a.batch_size]; batch=[masked[i] for i in ids]
         enc=tokenizer(batch,return_tensors="pt",padding=True,truncation=True,max_length=512)
         with torch.inference_mode():
-            gen=model.generate(**enc,max_new_tokens=128,num_beams=5,early_stopping=True,
-                repetition_penalty=1.35,no_repeat_ngram_size=3,length_penalty=1.0)
+            gen=model.generate(**enc,max_new_tokens=48,num_beams=4,early_stopping=True,
+                repetition_penalty=1.5,no_repeat_ngram_size=2,length_penalty=0.9)
         vals=tokenizer.batch_decode(gen,skip_special_tokens=True)
         for i,v in zip(ids,vals):
             for k,p in reverse.items(): v=v.replace(k,p)
