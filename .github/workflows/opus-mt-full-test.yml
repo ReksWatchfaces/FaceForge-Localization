@@ -7,6 +7,9 @@ on:
       - '.github/workflows/opus-mt-full-test.yml'
 permissions:
   contents: read
+concurrency:
+  group: opus-mt-language-benchmark
+  cancel-in-progress: true
 jobs:
   benchmark:
     runs-on: ubuntu-latest
