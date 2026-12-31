@@ -317,7 +317,9 @@ public final class LocaleTranslator {
         }
 
         private void loadArtwork() {
-            String idName = "faceforge_workshop_card";
+            String lang = language();
+            String idName = "bg".equals(lang) ? "faceforge_workshop_bg"
+                : ("es".equals(lang) ? "faceforge_workshop_es" : "faceforge_workshop_en");
             int id = getResources().getIdentifier(idName, "drawable", getContext().getPackageName());
             if (id == 0) return;
             try {
