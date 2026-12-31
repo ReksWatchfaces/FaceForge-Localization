@@ -6,7 +6,6 @@ on:
     paths:
       - 'scripts/**'
       - 'localization/**'
-      - '!localization/LocaleTranslator.java'
       - '.github/scripts/smoke-test.sh'
       - '.github/workflows/faceforge-localize-build.yml'
 
