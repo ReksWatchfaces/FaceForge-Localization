@@ -361,6 +361,7 @@ public final class LocaleTranslator {
     private static final class HomePromoBanner extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private Bitmap artwork;
+        private String artworkLanguage = "";
         private RectF bounds = new RectF();
         private final float density;
         private float offsetX;
@@ -383,6 +384,10 @@ public final class LocaleTranslator {
 
         private void loadArtwork() {
             String lang = language();
+            if (lang.equals(artworkLanguage) && artwork != null && !artwork.isRecycled()) return;
+            if (artwork != null && !artwork.isRecycled()) artwork.recycle();
+            artwork = null;
+            artworkLanguage = lang;
             String idName = "bg".equals(lang) ? "faceforge_workshop_bg"
                 : ("es".equals(lang) ? "faceforge_workshop_es" : "faceforge_workshop_en");
             int id = getResources().getIdentifier(idName, "drawable", getContext().getPackageName());
@@ -405,6 +410,8 @@ public final class LocaleTranslator {
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
+            // Refresh the flag artwork if Android's system language changed while the app stayed open.
+            if (!language().equals(artworkLanguage)) loadArtwork();
             if (artwork == null || artwork.isRecycled()) return;
             float maxW = getWidth() * 0.90f;
             float maxH = 112 * density;
