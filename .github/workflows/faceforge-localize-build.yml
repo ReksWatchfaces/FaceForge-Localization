@@ -198,7 +198,7 @@ jobs:
                   raise SystemExit(f"Expected expression row not found: {source}")
               review[source]["english"] = values["english"]
               review[source]["spanish"] = values["spanish"]
-          token = re.compile(r'%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]|\\{[A-Za-z0-9_.-]+\\}|\\\\[nrt]|\\[[A-Z][A-Z0-9_]*\\]')
+          token = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]|\[[A-Z][A-Z0-9_]*\]')
           output = Path("faceforge-opus-mt-translations.csv")
           with output.open("w", encoding="utf-8-sig", newline="") as f:
               writer = csv.DictWriter(f, fieldnames=["russian", "bg", "en", "es"])
@@ -250,19 +250,19 @@ jobs:
       - name: Align and sign APK
         run: |
           KEYSTORE_PASS="$(openssl rand -hex 24)"
-          keytool -genkeypair -v \\
-            -keystore faceforge-localization.jks \\
-            -storepass "$KEYSTORE_PASS" \\
-            -keypass "$KEYSTORE_PASS" \\
-            -alias faceforge-localization \\
-            -keyalg RSA -keysize 2048 -validity 10000 \\
+          keytool -genkeypair -v \
+            -keystore faceforge-localization.jks \
+            -storepass "$KEYSTORE_PASS" \
+            -keypass "$KEYSTORE_PASS" \
+            -alias faceforge-localization \
+            -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=FaceForge Localization, OU=Community, O=ReksWatchfaces, C=BG"
           zipalign -f -p 4 FaceForge-2.29-unsigned.apk FaceForge-2.29-aligned.apk
-          apksigner sign \\
-            --ks faceforge-localization.jks \\
-            --ks-key-alias faceforge-localization \\
-            --ks-pass "pass:$KEYSTORE_PASS" \\
-            --key-pass "pass:$KEYSTORE_PASS" \\
+          apksigner sign \
+            --ks faceforge-localization.jks \
+            --ks-key-alias faceforge-localization \
+            --ks-pass "pass:$KEYSTORE_PASS" \
+            --key-pass "pass:$KEYSTORE_PASS" \
             --out FaceForge.apk FaceForge-2.29-aligned.apk
           apksigner verify --verbose --print-certs FaceForge.apk
           aapt dump badging FaceForge.apk | head -20
