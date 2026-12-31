@@ -277,6 +277,30 @@ public final class LocaleTranslator {
         return null;
     }
 
+
+    private static Rect findAuthorCreditBounds(AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        CharSequence label = node.getText();
+        if (label == null) label = node.getContentDescription();
+        String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
+        if (value.contains("превод: георги захариев")
+                || value.contains("translated by georgi zahariev")
+                || value.contains("traducido por georgi zahariev")) {
+            AccessibilityNodeInfo parent = node.getParent();
+            Rect bounds = new Rect();
+            (parent != null ? parent : node).getBoundsInScreen(bounds);
+            if (parent != null) parent.recycle();
+            if (bounds.width() > 0 && bounds.height() > 0) return bounds;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            Rect found = findAuthorCreditBounds(child);
+            if (child != null) child.recycle();
+            if (found != null) return found;
+        }
+        return null;
+    }
+
     private static final class WorkshopTileFrame extends View {
         private final String lang;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -297,10 +321,8 @@ public final class LocaleTranslator {
             AccessibilityNodeInfo info = null;
             try {
                 info = getRootView().createAccessibilityNodeInfo();
-                Rect bounds = findWorkshopBounds(info);
-                // Compose home tiles may be attached after MainActivity.onCreate().
-                // Keep retrying until the accessibility tree exposes the workshop tile;
-                // otherwise the overlay can draw once too early and never appear.
+                Rect bounds = findAuthorCreditBounds(info);
+                // The artwork belongs below the persistent translator credit, not on the workshop tile.
                 if (bounds == null) {
                     postInvalidateDelayed(400);
                     return;
@@ -308,67 +330,32 @@ public final class LocaleTranslator {
                 int[] location = new int[2];
                 getLocationOnScreen(location);
                 float density = getResources().getDisplayMetrics().density;
-                float inset = 7 * density;
-                float left = bounds.left - location[0] - inset;
-                float top = bounds.top - location[1] - inset;
-                float right = bounds.right - location[0] + inset;
-                float bottom = bounds.bottom - location[1] + inset;
-                if (right <= left || bottom <= top) return;
-                float radius = 25 * density;
-                float stroke = 3.2f * density;
-
-                // Replace the existing workshop tile with the uploaded, localized
-                // BG/EN/ES artwork. Android selects the drawable by device locale.
-                int imageId = getResources().getIdentifier(
-                    "faceforge_workshop_card", "drawable", getContext().getPackageName());
-                if (imageId != 0) {
+                float gap = 7 * density;
+                float left = bounds.left - location[0];
+                float top = bounds.bottom - location[1] + 8 * density;
+                float availableWidth = getWidth() - left * 2;
+                float cardWidth = (availableWidth - gap * 2) / 3f;
+                if (cardWidth <= 0) return;
+                String[] names = {"faceforge_workshop_bg", "faceforge_workshop_en", "faceforge_workshop_es"};
+                float maxHeight = Math.min(150 * density, getHeight() - top - 8 * density);
+                if (maxHeight <= 0) return;
+                for (int i = 0; i < names.length; i++) {
+                    int imageId = getResources().getIdentifier(names[i], "drawable", getContext().getPackageName());
+                    if (imageId == 0) continue;
                     Bitmap artwork = BitmapFactory.decodeResource(getResources(), imageId);
-                    if (artwork != null && !artwork.isRecycled()) {
-                        Path cardClip = new Path();
-                        cardClip.addRoundRect(left, top, right, bottom, radius, radius, Path.Direction.CW);
-                        int save = canvas.save();
-                        canvas.clipPath(cardClip);
-                        float scale = Math.max((right - left) / artwork.getWidth(),
-                                               (bottom - top) / artwork.getHeight());
-                        float drawWidth = artwork.getWidth() * scale;
-                        float drawHeight = artwork.getHeight() * scale;
-                        float dx = left + ((right - left) - drawWidth) / 2f;
-                        float dy = top + ((bottom - top) - drawHeight) / 2f;
-                        paint.setStyle(Paint.Style.FILL);
-                        paint.setShader(null);
-                        paint.setColor(Color.WHITE);
-                        paint.setAlpha(255);
-                        canvas.drawBitmap(artwork, null,
-                            new Rect((int)dx, (int)dy, (int)(dx + drawWidth), (int)(dy + drawHeight)), paint);
-                        canvas.restoreToCount(save);
-                        artwork.recycle();
-                    }
+                    if (artwork == null || artwork.isRecycled()) continue;
+                    float scale = Math.min(cardWidth / artwork.getWidth(), maxHeight / artwork.getHeight());
+                    float drawWidth = artwork.getWidth() * scale;
+                    float drawHeight = artwork.getHeight() * scale;
+                    float x = left + i * (cardWidth + gap) + (cardWidth - drawWidth) / 2f;
+                    float y = top + (maxHeight - drawHeight) / 2f;
+                    Rect dst = new Rect((int)x, (int)y, (int)(x + drawWidth), (int)(y + drawHeight));
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setShader(null);
+                    paint.setAlpha(255);
+                    canvas.drawBitmap(artwork, null, dst, paint);
+                    artwork.recycle();
                 }
-
-                LinearGradient gradient = new LinearGradient(left, top, right, bottom,
-                    new int[]{colors[0], colors[1], colors[2]}, null, Shader.TileMode.CLAMP);
-                paint.setStyle(Paint.Style.STROKE);
-                paint.setShader(gradient);
-                paint.setStrokeWidth(stroke * 4.2f);
-                paint.setColor(Color.WHITE);
-                paint.setShadowLayer(18 * density, 0, 0, colors[0]);
-                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
-                paint.clearShadowLayer();
-                paint.setStrokeWidth(stroke * 2.0f);
-                paint.setShadowLayer(12 * density, 0, 0, colors[2]);
-                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
-                paint.clearShadowLayer();
-                paint.setStrokeWidth(stroke);
-                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
-                paint.setShader(null);
-                paint.setColor(Color.WHITE);
-                paint.setStrokeWidth(Math.max(1f, density));
-                paint.setAlpha(190);
-                canvas.drawRoundRect(left + stroke * 1.8f, top + stroke * 1.8f,
-                    right - stroke * 1.8f, bottom - stroke * 1.8f,
-                    Math.max(0, radius - stroke), Math.max(0, radius - stroke), paint);
-                paint.setAlpha(255);
-                // Refresh occasionally because Compose can replace/re-measure home tiles.
                 postInvalidateDelayed(1500);
             } catch (Exception ignored) {
                 postInvalidateDelayed(700);
