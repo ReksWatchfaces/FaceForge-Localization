@@ -22,12 +22,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 53007193784 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge-Bulgarian-Selective-Repair --dir input
-          test -s input/opus-mt-bg-repaired.csv
+          gh run download 53023001270 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge-Bulgarian-Final-QA --dir input
+          test -s input/opus-mt-bg-final.csv
       - name: Install OPUS-MT runtime
         run: python -m pip install --upgrade pip torch transformers sentencepiece sacremoses
       - name: Retry flagged rows as complete strings
-        run: python tests/finalize_opus_mt_bg.py input/opus-mt-bg-repaired.csv --out bg-final-output --batch-size 8
+        run: python tests/finalize_opus_mt_bg.py input/opus-mt-bg-final.csv --out bg-final-output --batch-size 8
       - name: Upload final Bulgarian CSV and QA report
         if: always()
         uses: actions/upload-artifact@v4
