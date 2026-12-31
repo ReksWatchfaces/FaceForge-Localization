@@ -169,6 +169,21 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Brillante";
             return "Glowing";
         }
+        if (normalized.equals("pour")) {
+            if ("bg".equals(lang)) return "Изливане";
+            if ("es".equals(lang)) return "Vertido";
+            return "Pour";
+        }
+        if (normalized.equals("sharp")) {
+            if ("bg".equals(lang)) return "Рязък";
+            if ("es".equals(lang)) return "Nítido";
+            return "Sharp";
+        }
+        if (normalized.equals("tick") || normalized.equals("check mark") || normalized.equals("checkmark")) {
+            if ("bg".equals(lang)) return "Отметка";
+            if ("es".equals(lang)) return "Marca de verificación";
+            return "Check mark";
+        }
         if (normalized.equals("капката") || normalized.equals("капля") || normalized.equals("drop")) {
             if ("bg".equals(lang)) return "Капка";
             if ("es".equals(lang)) return "Gota";
