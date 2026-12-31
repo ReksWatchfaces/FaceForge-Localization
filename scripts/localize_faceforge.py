@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Reviewed terminology is enforced for every full BG/EN/ES build.
 import argparse, base64, json, pathlib, re, time, urllib.request, xml.etree.ElementTree as ET
 import argostranslate.translate
 # Argos/Stanza legacy tokenizer checkpoints use the pre-2.6 PyTorch serialization format.
