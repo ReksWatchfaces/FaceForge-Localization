@@ -89,7 +89,7 @@ public final class LocaleTranslator {
                 || normalized.equals("набирателна работилница за циферблати")
                 || normalized.equals("набирательная мастерская")
                 || normalized.equals("dial workshop") || normalized.equals("watch face workshop")) {
-            if ("bg".equals(lang)) return "Майсторка работилница за циферблати";
+            if ("bg".equals(lang)) return "Майсторска работилница за циферблати";
             if ("es".equals(lang)) return "Taller de esferas";
             return "Watch Face Workshop";
         }
@@ -143,6 +143,36 @@ public final class LocaleTranslator {
             if ("bg".equals(lang)) return "Супер плосък";
             if ("es".equals(lang)) return "Superplano";
             return "Superflat";
+        }
+        if (normalized.equals("sperfat") || normalized.equals("super flat") || normalized.equals("superflat")) {
+            if ("bg".equals(lang)) return "Суперплосък";
+            if ("es".equals(lang)) return "Superplano";
+            return "Superflat";
+        }
+        if (normalized.equals("antique brass") || normalized.equals("antique brass finish")) {
+            if ("bg".equals(lang)) return "Античен месинг";
+            if ("es".equals(lang)) return "Latón antiguo";
+            return "Antique Brass";
+        }
+        if (normalized.equals("serifs") || normalized.equals("s serifs") || normalized.equals("с serifs")) {
+            if ("bg".equals(lang)) return "Серифи";
+            if ("es".equals(lang)) return "Serifas";
+            return "Serifs";
+        }
+        if (normalized.equals("glowing power")) {
+            if ("bg".equals(lang)) return "Светеща мощност";
+            if ("es".equals(lang)) return "Potencia luminosa";
+            return "Glowing Power";
+        }
+        if (normalized.equals("counter-odmeter") || normalized.equals("counter-odometer") || normalized.equals("counter odometer")) {
+            if ("bg".equals(lang)) return "Брояч на изминатото разстояние";
+            if ("es".equals(lang)) return "Contador de distancia";
+            return "Odometer Counter";
+        }
+        if (normalized.equals("neez") || normalized.equals("neon")) {
+            if ("bg".equals(lang)) return "Неон";
+            if ("es".equals(lang)) return "Neón";
+            return "Neon";
         }
         if (normalized.equals("с sheriff's") || normalized.equals("s sheriff's")) {
             if ("bg".equals(lang)) return "От Sheriff";
