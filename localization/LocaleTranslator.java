@@ -229,7 +229,7 @@ public final class LocaleTranslator {
             if (root.findViewWithTag("faceforge-national-flag-frame") != null) return;
             FlagFrame frame = new FlagFrame(activity, lang);
             frame.setTag("faceforge-national-flag-frame");
-            frame.setClickable(true);
+            frame.setClickable(false);
             frame.setFocusable(false);
             root.addView(frame, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -246,7 +246,7 @@ public final class LocaleTranslator {
             if (root.findViewWithTag("faceforge-workshop-tile-frame") != null) return;
             WorkshopTileFrame frame = new WorkshopTileFrame(activity, language());
             frame.setTag("faceforge-workshop-tile-frame");
-            frame.setClickable(false);
+            frame.setClickable(true);
             frame.setFocusable(false);
             root.addView(frame, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
