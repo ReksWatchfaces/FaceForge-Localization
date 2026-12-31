@@ -120,9 +120,26 @@ jobs:
           echo "Base translations and all other application resources are retained."
           echo "This graphics-only workflow does not rerun the full translation pass."
 
-      - name: Rebuild without translating or recompiling locale helper
+      - name: Compile updated home-screen locale helper
+        run: |
+          mkdir -p helper-classes helper-dex
+          javac -source 8 -target 8 \\
+            -classpath "$ANDROID_HOME/platforms/android-35/android.jar" \\
+            -d helper-classes localization/LocaleTranslator.java
+          mapfile -t HELPER_CLASSES < <(find helper-classes -type f -name '*.class' -print)
+          test "${#HELPER_CLASSES[@]}" -ge 3
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 \\
+            --lib "$ANDROID_HOME/platforms/android-35/android.jar" \\
+            --output helper-dex "${HELPER_CLASSES[@]}"
+          test -s helper-dex/classes.dex
+          cp helper-dex/classes.dex helper-dex/classes4.dex
+          # Remove the old helper DEX decoded from the base APK; the updated one is added after apktool rebuild.
+          rm -rf decoded/smali_classes4
+
+      - name: Rebuild with corrected workshop title and uploaded artwork
         run: |
           java -jar apktool.jar b decoded -o FaceForge-2.29-unsigned.apk --use-aapt2
+          (cd helper-dex && zip -q ../FaceForge-2.29-unsigned.apk classes4.dex)
           unzip -l FaceForge-2.29-unsigned.apk | grep 'classes4.dex'
 
       - name: Align and sign APK
