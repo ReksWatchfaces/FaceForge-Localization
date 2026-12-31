@@ -314,86 +314,86 @@ public final class LocaleTranslator {
     }
 
     private static final class WorkshopTileFrame extends View {
-        private final String lang;
+        private String lang;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final RectF telegramBounds = new RectF();
-        private final int[] colors;
+        private final RectF artworkBounds = new RectF();
+
         WorkshopTileFrame(Context context, String language) {
             super(context);
             lang = language;
-            colors = "bg".equals(lang)
-                ? new int[]{Color.rgb(0, 210, 105), Color.WHITE, Color.rgb(220, 25, 45)}
-                : ("es".equals(lang)
-                    ? new int[]{Color.rgb(205, 20, 35), Color.rgb(255, 205, 20), Color.rgb(205, 20, 35)}
-                    : new int[]{Color.rgb(20, 95, 235), Color.WHITE, Color.rgb(225, 25, 45)});
             setWillNotDraw(false);
             setClickable(true);
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         }
+
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             try {
-                // Walk the actual view tree; do not rely on accessibility snapshots.
-                Rect bounds = findAuthorCreditBounds(getRootView());
-                // The artwork belongs below the persistent translator credit, not on the workshop tile.
-                if (bounds == null) {
+                // Refresh the selected artwork if the system language changed
+                // while this Activity is still alive.
+                String currentLanguage = language();
+                if (!currentLanguage.equals(lang)) {
+                    lang = currentLanguage;
+                    artworkBounds.setEmpty();
+                }
+
+                Rect credit = findAuthorCreditBounds(getRootView());
+                if (credit == null) {
                     postInvalidateDelayed(400);
                     return;
                 }
+
                 int[] location = new int[2];
                 getLocationOnScreen(location);
                 float density = getResources().getDisplayMetrics().density;
-                float gap = 5 * density;
-                float left = Math.max(8 * density, bounds.left - location[0]);
-                float top = bounds.bottom - location[1] + 5 * density;
-                float availableWidth = getWidth() - left * 2;
-                float buttonWidth = Math.min(108 * density, availableWidth * 0.29f);
-                float cardWidth = (availableWidth - buttonWidth - gap * 3) / 3f;
-                if (cardWidth <= 0) return;
-                String[] names = {"faceforge_workshop_bg", "faceforge_workshop_en", "faceforge_workshop_es"};
-                float maxHeight = Math.min(38 * density, getHeight() - top - 8 * density);
-                if (maxHeight <= 0) return;
-                for (int i = 0; i < names.length; i++) {
-                    int imageId = getResources().getIdentifier(names[i], "drawable", getContext().getPackageName());
-                    if (imageId == 0) continue;
-                    Bitmap artwork = BitmapFactory.decodeResource(getResources(), imageId);
-                    if (artwork == null || artwork.isRecycled()) continue;
-                    float scale = Math.min(cardWidth / artwork.getWidth(), maxHeight / artwork.getHeight());
-                    float drawWidth = artwork.getWidth() * scale;
-                    float drawHeight = artwork.getHeight() * scale;
-                    float x = left + i * (cardWidth + gap) + (cardWidth - drawWidth) / 2f;
-                    float y = top + (maxHeight - drawHeight) / 2f;
-                    Rect dst = new Rect((int)x, (int)y, (int)(x + drawWidth), (int)(y + drawHeight));
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setShader(null);
-                    paint.setAlpha(255);
-                    canvas.drawBitmap(artwork, null, dst, paint);
-                    artwork.recycle();
+                float top = credit.bottom - location[1] + 7 * density;
+                float availableWidth = Math.max(0, getWidth() - 32 * density);
+                float maxWidth = Math.min(availableWidth, 300 * density);
+                float maxHeight = Math.min(76 * density, getHeight() - top - 8 * density);
+                if (maxWidth <= 0 || maxHeight <= 0) {
+                    artworkBounds.setEmpty();
+                    return;
                 }
-                float buttonLeft = left + 3 * cardWidth + 3 * gap;
-                float buttonHeight = Math.min(34 * density, maxHeight);
-                float buttonTop = top + (maxHeight - buttonHeight) / 2f;
-                telegramBounds.set(buttonLeft, buttonTop, buttonLeft + buttonWidth, buttonTop + buttonHeight);
-                paint.setShader(null);
+
+                // All three language assets are packaged in the APK, but only
+                // the one matching the phone language is displayed.
+                String imageName = "bg".equals(lang) ? "faceforge_workshop_bg"
+                    : ("es".equals(lang) ? "faceforge_workshop_es" : "faceforge_workshop_en");
+                int imageId = getResources().getIdentifier(
+                    imageName, "drawable", getContext().getPackageName());
+                if (imageId == 0) {
+                    artworkBounds.setEmpty();
+                    return;
+                }
+
+                Bitmap artwork = BitmapFactory.decodeResource(getResources(), imageId);
+                if (artwork == null || artwork.isRecycled()) {
+                    artworkBounds.setEmpty();
+                    return;
+                }
+
+                float scale = Math.min(maxWidth / artwork.getWidth(), maxHeight / artwork.getHeight());
+                float drawWidth = artwork.getWidth() * scale;
+                float drawHeight = artwork.getHeight() * scale;
+                float left = (getWidth() - drawWidth) / 2f;
+                float imageTop = top + (maxHeight - drawHeight) / 2f;
+                artworkBounds.set(left, imageTop, left + drawWidth, imageTop + drawHeight);
+
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Color.rgb(0, 136, 204));
-                canvas.drawRoundRect(telegramBounds, 9 * density, 9 * density, paint);
-                paint.setColor(Color.WHITE);
-                paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-                paint.setTextSize(10 * density);
-                String buttonText = "bg".equals(lang) ? "Отвори Telegram"
-                    : ("es".equals(lang) ? "Abrir Telegram" : "Open Telegram");
-                Paint.FontMetrics fm = paint.getFontMetrics();
-                float baseline = telegramBounds.centerY() - (fm.ascent + fm.descent) / 2f;
-                canvas.drawText(buttonText, telegramBounds.centerX() - paint.measureText(buttonText) / 2f,
-                    baseline, paint);
-                postInvalidateDelayed(1500);
+                paint.setShader(null);
+                paint.setAlpha(255);
+                canvas.drawBitmap(artwork, null,
+                    new Rect((int)left, (int)imageTop, (int)(left + drawWidth),
+                        (int)(imageTop + drawHeight)), paint);
+                artwork.recycle();
+                postInvalidateDelayed(1000);
             } catch (Exception ignored) {
                 postInvalidateDelayed(700);
             }
         }
+
         @Override public boolean onTouchEvent(MotionEvent event) {
-            if (event == null || !telegramBounds.contains(event.getX(), event.getY())) return false;
+            if (event == null || !artworkBounds.contains(event.getX(), event.getY())) return false;
             if (event.getAction() == MotionEvent.ACTION_UP) {
                 try {
                     Intent intent = new Intent(Intent.ACTION_VIEW,
@@ -405,6 +405,7 @@ public final class LocaleTranslator {
             return event.getAction() == MotionEvent.ACTION_DOWN
                 || event.getAction() == MotionEvent.ACTION_UP;
         }
+
         @Override public boolean performClick() {
             super.performClick();
             return true;
