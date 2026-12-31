@@ -1,0 +1,37 @@
+name: Repair only incorrect Bulgarian OPUS-MT translations
+on:
+  push:
+    branches: [opus-mt-full-test]
+    paths:
+      - 'tests/repair_opus_mt_bg.py'
+      - '.github/workflows/repair-opus-mt-bg.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  repair-bg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download the completed Bulgarian baseline artifact
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          gh run download 52996499624 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge-OPUS-MT-Full-Test --dir baseline
+          test -s baseline/opus-mt-bg.csv
+      - name: Install OPUS-MT runtime
+        run: python -m pip install --upgrade pip torch transformers sentencepiece sacremoses
+      - name: Repair only flagged Bulgarian rows
+        run: python tests/repair_opus_mt_bg.py baseline/opus-mt-bg.csv --out bg-repair-output --batch-size 16
+      - name: Upload repaired Bulgarian CSV and QA report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-Bulgarian-Selective-Repair
+          path: bg-repair-output/
+          if-no-files-found: warn
+          retention-days: 30
