@@ -62,6 +62,15 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Mi esfera";
             return "My Number";
         }
+        // Instructions screen: replace Russian headings with the selected app language.
+        if (normalized.equals("инструкции") || normalized.equals("инструкция")
+                || normalized.equals("руководство") || normalized.equals("руководство пользователя")
+                || normalized.equals("инструкция по использованию")
+                || normalized.equals("инструкция пользователя")) {
+            if ("bg".equals(lang)) return "Инструкции";
+            if ("es".equals(lang)) return "Instrucciones";
+            return "Instructions";
+        }
         // Correct known FaceForge home-screen labels without changing the existing
         // translation catalogue or already translated strings.
         String normalized = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
