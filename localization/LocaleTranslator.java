@@ -273,7 +273,13 @@ public final class LocaleTranslator {
             try {
                 info = getRootView().createAccessibilityNodeInfo();
                 Rect bounds = findWorkshopBounds(info);
-                if (bounds == null) return;
+                // Compose home tiles may be attached after MainActivity.onCreate().
+                // Keep retrying until the accessibility tree exposes the workshop tile;
+                // otherwise the overlay can draw once too early and never appear.
+                if (bounds == null) {
+                    postInvalidateDelayed(400);
+                    return;
+                }
                 int[] location = new int[2];
                 getLocationOnScreen(location);
                 float density = getResources().getDisplayMetrics().density;
@@ -337,7 +343,10 @@ public final class LocaleTranslator {
                     right - stroke * 1.8f, bottom - stroke * 1.8f,
                     Math.max(0, radius - stroke), Math.max(0, radius - stroke), paint);
                 paint.setAlpha(255);
+                // Refresh occasionally because Compose can replace/re-measure home tiles.
+                postInvalidateDelayed(1500);
             } catch (Exception ignored) {
+                postInvalidateDelayed(700);
             } finally {
                 if (info != null) info.recycle();
             }
