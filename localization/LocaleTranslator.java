@@ -218,6 +218,36 @@ public final class LocaleTranslator {
         }
     }
 
+    /** Replace the dynamically rendered watch bitmap in the home HeroCard with the phone-locale artwork. */
+    public static Bitmap replaceHeroBitmap(Bitmap original) {
+        try {
+            Context context = appContext;
+            if (context == null || original == null || original.isRecycled()) return original;
+            String name = "bg".equals(language()) ? "faceforge_workshop_bg"
+                : ("es".equals(language()) ? "faceforge_workshop_es" : "faceforge_workshop_en");
+            int id = context.getResources().getIdentifier(name, "drawable", context.getPackageName());
+            if (id == 0) return original;
+            Bitmap artwork = BitmapFactory.decodeResource(context.getResources(), id);
+            if (artwork == null) return original;
+            Canvas canvas = new Canvas(original);
+            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            paint.setFilterBitmap(true);
+            canvas.drawColor(Color.TRANSPARENT, android.graphics.PorterDuff.Mode.CLEAR);
+            Rect src = new Rect(0, 0, artwork.getWidth(), artwork.getHeight());
+            float scale = Math.min((float) original.getWidth() / artwork.getWidth(),
+                (float) original.getHeight() / artwork.getHeight());
+            int w = Math.round(artwork.getWidth() * scale);
+            int h = Math.round(artwork.getHeight() * scale);
+            int left = (original.getWidth() - w) / 2;
+            int top = (original.getHeight() - h) / 2;
+            canvas.drawBitmap(artwork, src, new Rect(left, top, left + w, top + h), paint);
+            artwork.recycle();
+            return original;
+        } catch (Throwable ignored) {
+            return original;
+        }
+    }
+
     /** Adds a non-interactive flag-pattern frame around the full app window. */
     public static void installHomeFlagFrame(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
