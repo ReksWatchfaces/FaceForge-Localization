@@ -116,7 +116,7 @@ def main():
             w=csv.writer(f); w.writerow(["russian",lang]); w.writerows((s,v) for s,v in zip(strings,values))
     with (args.out/"opus-mt-all-languages.csv").open("w",encoding="utf-8-sig",newline="") as f:
         w=csv.writer(f); w.writerow(["russian","bulgarian","english","spanish"])
-        for s in strings: w.writerow([s,all_rows[s]["bg"],all_rows[s]["en"],all_rows[s]["es"]])
+        for s in strings: w.writerow([s,all_rows[s].get("bg",""),all_rows[s].get("en",""),all_rows[s].get("es","")])
     metrics["issues"]=len(all_bad)
     metrics["languages_requested"]=args.languages
     metrics["all_strings_translated"]=all(all(all_rows[s].get(x,"").strip() for x in args.languages) for s in strings)
