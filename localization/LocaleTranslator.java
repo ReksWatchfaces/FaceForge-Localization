@@ -66,6 +66,31 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Mi esfera";
             return "My Number";
         }
+        // Localize validation messages returned by the Watch Face / APK validator.
+        // Keep technical identifiers and numeric values intact for troubleshooting.
+        String validationText = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        if (validationText.contains("validation failed to run with exception")
+                && validationText.contains("java.util.zip.zipexception")) {
+            if ("bg".equals(lang)) return "Проверката не можа да бъде изпълнена поради грешка: " + source.substring(source.toLowerCase(Locale.ROOT).indexOf("java.util.zip.zipexception"));
+            if ("es".equals(lang)) return "No se pudo ejecutar la validación debido a una excepción: " + source.substring(source.toLowerCase(Locale.ROOT).indexOf("java.util.zip.zipexception"));
+        }
+        if (validationText.contains("entry at offset") && validationText.contains("invalid lfh signature")) {
+            if ("bg".equals(lang)) return source.replace("Entry at offset", "Записът на позиция").replace("has invalid LFH signature", "има невалиден LFH подпис");
+            if ("es".equals(lang)) return source.replace("Entry at offset", "La entrada en el desplazamiento").replace("has invalid LFH signature", "tiene una firma LFH no válida");
+        }
+        if (validationText.contains("there should be a watch face format version property in androidmanifest.xml")) {
+            if ("bg".equals(lang)) return "В AndroidManifest.xml трябва да има свойство за версията на Watch Face Format.";
+            if ("es".equals(lang)) return "AndroidManifest.xml debe contener una propiedad de versión de Watch Face Format.";
+        }
+        if (validationText.contains("androidmanifest.xml has minimum sdk less than the minimum sdk allowed")) {
+            if ("bg".equals(lang)) return source.replace("AndroidManifest.xml has minimum SDK less than the minimum SDK allowed.", "В AndroidManifest.xml е зададена минимална версия на SDK, по-ниска от разрешената.");
+            if ("es".equals(lang)) return source.replace("AndroidManifest.xml has minimum SDK less than the minimum SDK allowed.", "AndroidManifest.xml establece una versión mínima de SDK inferior a la permitida.");
+        }
+        if (validationText.contains("the package name must start with the package name of the client app invoking the push api")
+                && validationText.contains(".watchfacepush.")) {
+            if ("bg".equals(lang)) return "Името на пакета трябва да започва с името на пакета на клиентското приложение, което извиква Push API, следвано от „.watchfacepush.“ и идентификатора на циферблата.";
+            if ("es".equals(lang)) return "El nombre del paquete debe comenzar con el nombre del paquete de la aplicación cliente que invoca Push API, seguido de «.watchfacepush.» y del identificador de la esfera.";
+        }
         // Normalize before any targeted locale lookup.
         String normalized = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
         // Instructions screen: replace Russian headings with the selected app language.
