@@ -135,7 +135,7 @@ jobs:
           if result < 0 or result - start > 1200:
               raise SystemExit("HeroCard bitmap result not found; refusing to build unchanged APK")
           end = result + len("move-result-object v0")
-          insertion = "\n\n    invoke-static {v0}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;\n\n    move-result-object v0"
+          insertion = "\n\n    sget-object v7, Lru/sheriff79/faceforge/App;->instance:Lru/sheriff79/faceforge/App;\n\n    invoke-static {v0, v7}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;Landroid/content/Context;)Landroid/graphics/Bitmap;\n\n    move-result-object v0"
           if "LocaleTranslator;->replaceHeroBitmap" in s:
               raise SystemExit("HeroCard patch already present; refusing duplicate patch")
           s = s[:end] + insertion + s[end:]
