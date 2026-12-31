@@ -12,6 +12,21 @@ def issues(src,dst):
     out=[]
     if not dst.strip(): out.append("empty")
     if re.search(r'ZZQPH\d+QZZ|ZZZZ|/{3,}|&{3,}|%{3,}|_{8,}',dst): out.append("corrupt_marker")
+    # Reject mojibake, replacement glyphs, CJK leakage and symbol-heavy output.
+    if re.search(r'[\uFFFD\u3400-\u9FFF\uF900-\uFAFF\uE000-\uF8FF]', dst):
+        out.append("invalid_unicode_glyph")
+    if re.search(r'(?:&\s*){3,}|(?:8\s*&\s*){3,}|[♪♫♬]{2,}', dst):
+        out.append("symbol_noise")
+    visible=[c for c in dst if not c.isspace()]
+    letters=[c for c in visible if c.isalpha()]
+    if len(visible)>=12 and len(letters)/len(visible)<0.35 and not re.search(r'(?:https?://|[{}();=<>]|\b(?:true|false|null)\b)',dst,re.I):
+        out.append("low_letter_ratio")
+    if re.search(r'(?iu)\b([А-Яа-я]{3,})(?:\s+\1){2,}\b', dst):
+        out.append("repeated_word")
+    if re.search(r'(?iu)([А-Яа-я])\1{4,}', dst):
+        out.append("repeated_letter")
+    if len(dst)>35 and re.search(r'\b(?:который|которая|которые|является|нажмите|выберите|открыть|сохранить|удалить|настройки|пожалуйста|введите|перейдите)\b',dst,re.I):
+        out.append("russian_residue")
     if re.search(r'\b([\w]+)(?:\s+\1){2,}\b',dst,re.I): out.append("repeated_word")
     if collections.Counter(PH.findall(src))!=collections.Counter(PH.findall(dst)): out.append("placeholder_mismatch")
     if len(src)>20 and len(dst)>max(120,len(src)*2.5): out.append("overlong")
