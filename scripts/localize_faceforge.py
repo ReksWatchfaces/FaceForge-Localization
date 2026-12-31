@@ -97,7 +97,7 @@ def gemini_batch(items, target):
         method="POST"
     )
     last_error = None
-    for attempt in range(5):
+    for attempt in range(10):
         try:
             with urllib.request.urlopen(request, timeout=90) as response:
                 payload = json.loads(response.read().decode("utf-8"))
@@ -124,17 +124,17 @@ def gemini_batch(items, target):
                 except ValueError:
                     pass
             if wait_seconds is None:
-                match = re.search(r"retry in\\s+([0-9.]+)\\s*s", detail, flags=re.I)
+                match = re.search(r"retry in\s+([0-9.]+)\s*s", detail, flags=re.I)
                 if match:
                     wait_seconds = float(match.group(1))
             if wait_seconds is None:
                 wait_seconds = min(60, 2 ** (attempt + 1))
-            if attempt < 4:
-                time.sleep(min(120, max(5, wait_seconds + 1)))
+            if attempt < 9:
+                time.sleep(min(300, max(5, wait_seconds + 1)))
                 continue
         except Exception as exc:
             last_error = exc
-            if attempt < 4:
+            if attempt < 9:
                 time.sleep(min(30, 2 ** (attempt + 1)))
                 continue
         break
@@ -165,6 +165,13 @@ def translate_all(strings, target, on_batch=None):
                     print(f"{target}: Gemini completed {completed}/{len(batches)} batches", flush=True)
                 continue
             except Exception as exc:
+                # Do not silently downgrade translation quality after Gemini rate limits.
+                # Stop the run; successful batches have already been checkpointed to cache.
+                if "Gemini HTTP 429" in str(exc):
+                    raise RuntimeError(
+                        f"Gemini rate limit persisted for {target} batch {completed}; "
+                        "stopping safely so the next run can resume from cached batches."
+                    ) from exc
                 print(f"Gemini batch {completed} failed; using existing fallback translators: {exc}", flush=True)
         if target == "bg" and not libre_unavailable:
             try:
