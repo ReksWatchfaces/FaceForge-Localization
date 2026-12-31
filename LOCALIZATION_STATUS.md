@@ -1,4 +1,4 @@
-# FaceForge 2.29 localization status
+# FaceForge 2.29 GZ localization status
 
 ## Source APK
 - Input: `FaceForge_2.29_unprotected.apk`
@@ -6,24 +6,21 @@
 - Decode: Apktool 2.11.1
 - DEX inspection: JADX 1.5.2
 
-## Verified findings
-- GitHub Actions decode workflow succeeds.
-- The APK contains Android resource translations in `values-bg` and `values-es` for Android/library resources.
-- The app's own UI also contains Russian literals embedded in DEX/Smali.
-- Latest Smali scan: 6,545 Russian literal occurrences and 4,236 unique printable strings.
-- The extraction template is generated as the `russian-translation-template.csv` workflow artifact.
+## Completed localization
+- The application UI translation corpus contains 4,001 unique strings.
+- Bulgarian was reused from the verified OPUS-MT final QA artifact, Run #9 (`53032723735`); no Bulgarian retranslation was performed.
+- English and Spanish were reused from the latest FaceForge GZ localization review artifact, Run #44 (`52944187984`).
+- Three damaged code-expression translations were corrected in English and Spanish, preserving `[YEAR]`, `[AMPM_STATE]`, and `[DAY_OF_WEEK]` identifiers and expression structure.
+- The runtime helper selects Bulgarian or Spanish from the device locale and uses English as the fallback.
+- The final review CSV contains 4,001 rows with no empty Bulgarian, English, or Spanish entries.
+- The APK contains 4,001 runtime localization property entries with three language values per source string.
 
-## Not yet complete
-- The 4,236 app strings have not yet been translated and reviewed in Bulgarian, English, and Spanish.
-- A runtime locale-aware lookup/patch has not yet been implemented.
-- No rebuilt or signed localized APK has been produced.
-- Device/emulator installation and launch testing are intentionally deferred to the user; the delivered APK is not device-tested by CI.
+## Signed build
+- GitHub Actions build: Run #129 (`53035305923`), conclusion `success`.
+- Artifact: `FaceForge`, artifact ID `18359325535`.
+- APK SHA-256: `c98feb96fedaf28c8d374e18d3eeb77e346c5b5527b117eee23e190d09684356`.
+- APK alignment and signature verification passed in CI.
 
-## Required completion gates
-1. Translate and review the actual app strings, preserving format placeholders and technical tokens.
-2. Implement runtime selection using the Android device language (Bulgarian, English, Spanish; sensible fallback).
-3. Rebuild with Apktool and verify resource/DEX integrity.
-4. Sign the APK and verify its signature.
-5. Provide the signed APK for the user to install and test; CI does not run emulator installation tests.
-
-Do not publish an APK until all applicable gates pass.
+## Remaining device check
+- CI does not install or launch the APK on a physical device or emulator.
+- Install the signed APK and verify the UI under Bulgarian, English, and Spanish device locales.
