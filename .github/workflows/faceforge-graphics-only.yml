@@ -125,14 +125,20 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re
           p = Path("decoded/smali_classes2/ru/sheriff79/faceforge/ui/AiScreenKt.smali")
           s = p.read_text(encoding="utf-8")
-          pattern = r'(invoke-static \{v14, v1, v0, v7, v13\}, Lru/sheriff79/faceforge/render/FaceRenderer;->render\$default\([^\n]*\)Landroid/graphics/Bitmap;\s+move-result-object v0)'
-          replacement = r'\1\n\n    invoke-static {v0}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;\n\n    move-result-object v0'
-          s, count = re.subn(pattern, replacement, s, count=1)
-          if count != 1:
-              raise SystemExit("Could not locate exact HeroCard FaceRenderer bitmap output; refusing to build an unchanged APK")
+          marker = "invoke-static {v14, v1, v0, v7, v13}, Lru/sheriff79/faceforge/render/FaceRenderer;->render$default"
+          start = s.find(marker)
+          if start < 0:
+              raise SystemExit("HeroCard renderer call not found; refusing to build unchanged APK")
+          result = s.find("move-result-object v0", start)
+          if result < 0 or result - start > 1200:
+              raise SystemExit("HeroCard bitmap result not found; refusing to build unchanged APK")
+          end = result + len("move-result-object v0")
+          insertion = "\n\n    invoke-static {v0}, Lru/sheriff79/faceforge/LocaleTranslator;->replaceHeroBitmap(Landroid/graphics/Bitmap;)Landroid/graphics/Bitmap;\n\n    move-result-object v0"
+          if "LocaleTranslator;->replaceHeroBitmap" in s:
+              raise SystemExit("HeroCard patch already present; refusing duplicate patch")
+          s = s[:end] + insertion + s[end:]
           p.write_text(s, encoding="utf-8")
           print("Patched HeroCard generated Bitmap directly; no title/text lookup and no overlay.")
           PY
