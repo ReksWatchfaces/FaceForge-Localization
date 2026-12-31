@@ -64,7 +64,12 @@ def gemini_batch(items, target):
     if not api_key:
         return None
     language_names = {"bg": "Bulgarian", "en": "English", "es": "Spanish"}
-    indexed = [{"id": i, "text": text} for i, text in items]
+    protected = {}
+    indexed = []
+    for i, source in items:
+        safe, tokens = protect(source)
+        protected[i] = tokens
+        indexed.append({"id": i, "text": safe})
     prompt = (
         "You are a professional software UI localization translator for a watch-face designer app. "
         f"Translate each Russian source string into {language_names[target]}. "
@@ -97,9 +102,9 @@ def gemini_batch(items, target):
             with urllib.request.urlopen(request, timeout=90) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             text = payload["candidates"][0]["content"]["parts"][0]["text"].strip()
-            text = re.sub(r"^\`\`\`(?:json)?\\s*|\\s*\`\`\`$", "", text, flags=re.I)
+            text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.I)
             decoded = json.loads(text)
-            by_id = {int(row["id"]): str(row["text"]).strip() for row in decoded}
+            by_id = {int(row["id"]): unprotect(str(row["text"]).strip(), protected[int(row["id"])]) for row in decoded}
             expected = {i for i, _ in items}
             if set(by_id) != expected or any(not by_id[i] for i in expected):
                 raise RuntimeError("Gemini returned missing, duplicate or empty translation rows")
