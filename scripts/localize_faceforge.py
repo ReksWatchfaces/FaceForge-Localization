@@ -12,7 +12,7 @@ def _argos_legacy_torch_load(*args, **kwargs):
     return _torch_load(*args, **kwargs)
 torch.load = _argos_legacy_torch_load
 
-LIBRE_ENDPOINTS = ("https://translate.lotigara.ru/translate", "https://lt.vern.cc/translate", "https://lt.psf.lt/translate", "https://translate.foxhaven.cyou/translate", "https://libretranslate.pussthecat.org/translate", "https://libretranslate.esmailelbob.xyz/translate", "https://translate.mentality.rip/translate", "https://translate.argosopentech.com/translate", "https://translate.terraprint.co/translate")
+LIBRE_ENDPOINTS = ("https://translate.lotigara.ru/translate", "https://lt.vern.cc/translate", "https://lt.psf.lt/translate")
 LANGS = ("bg", "en", "es")
 MARKER = re.compile(r"FFLOC(\d{5})\s*[:：]?\s*")
 LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
@@ -47,7 +47,7 @@ def libre_batch(items, target):
         try:
             body = json.dumps({"q": prepared, "source": "ru", "target": target, "format": "text"}).encode("utf-8")
             req = urllib.request.Request(endpoint, data=body, headers={"Content-Type":"application/json","User-Agent":"FaceForge-Localization/1.0"})
-            with urllib.request.urlopen(req, timeout=25) as response:
+            with urllib.request.urlopen(req, timeout=12) as response:
                 payload = json.loads(response.read().decode("utf-8"))
             translated = payload.get("translatedText")
             if not isinstance(translated, list) or len(translated) != len(items):
