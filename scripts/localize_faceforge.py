@@ -170,7 +170,11 @@ def main():
                 "О.Приложение", "О приложение", "О приложении",
                 "von", "Superfat", "С sheriff's", "Fatty", "Стрелба", "Стрелци.", "Стрелци",
                 "Стрелки", "Стрелки.", "Digital", "Analog", "Цифров", "Цифровой",
-                "Night", "Squares", "Glowing", "Капката", "Капля"
+                "Night", "Squares", "Glowing", "Капката", "Капля",
+                "Sperfat", "Superfat", "Fatty", "Antique Brass", "Antique Brass Finish",
+                "Serifs", "S Serifs", "Glowing Power", "Neez", "Neon",
+                "Counter-odmeter", "Counter-odometer", "Counter Odometer",
+                "Drop", "Стрелба", "Analog", "Digital", "Hybrid"
             }:
                 occurrences.append((path, line_no, m.group(1), value))
                 unique.add(value)
@@ -203,6 +207,34 @@ def main():
         else:
             print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
         translations[lang] = {i: known[source] for i, source in enumerate(strings)}
+    # Human-reviewed FaceForge terminology overrides. These are applied after
+    # machine translation so known UI terms remain consistent in all locales.
+    reviewed = {
+        "Стрелба": ("Аналогов", "Analog", "Analógico"),
+        "Analog": ("Аналогов", "Analog", "Analógico"),
+        "Digital": ("Цифров", "Digital", "Digital"),
+        "Hybrid": ("Хибриден", "Hybrid", "Híbrido"),
+        "von": ("Фон", "Background", "Fondo"),
+        "Superfat": ("Суперплосък", "Superflat", "Superplano"),
+        "Sperfat": ("Суперплосък", "Superflat", "Superplano"),
+        "Fatty": ("Плътен", "Bold", "Grueso"),
+        "Antique Brass": ("Античен месинг", "Antique Brass", "Latón antiguo"),
+        "Antique Brass Finish": ("Покритие от античен месинг", "Antique Brass Finish", "Acabado de latón antiguo"),
+        "Serifs": ("Серифи", "Serifs", "Serifas"),
+        "S Serifs": ("Серифи", "Serifs", "Serifas"),
+        "Glowing Power": ("Светеща мощност", "Glowing Power", "Potencia luminosa"),
+        "Neez": ("Неон", "Neon", "Neón"),
+        "Neon": ("Неон", "Neon", "Neón"),
+        "Counter-odmeter": ("Брояч на изминатото разстояние", "Odometer Counter", "Contador de distancia"),
+        "Counter-odometer": ("Брояч на изминатото разстояние", "Odometer Counter", "Contador de distancia"),
+        "Counter Odometer": ("Брояч на изминатото разстояние", "Odometer Counter", "Contador de distancia"),
+        "Drop": ("Капка", "Drop", "Gota"),
+        "Капката": ("Капка", "Drop", "Gota"),
+    }
+    for source, values in reviewed.items():
+        if source in strings:
+            for column, lang in enumerate(LANGS):
+                translations[lang][strings.index(source)] = values[column]
     # Runtime lookup uses ASCII-only Java Properties: base64(Russian)=base64(BG),base64(EN),base64(ES)
     assets = root / "assets"
     assets.mkdir(exist_ok=True)
