@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.net.Uri;
 import android.graphics.Canvas;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -13,12 +15,14 @@ import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Base64;
 import android.view.Gravity;
 import android.view.View;
+import android.view.MotionEvent;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -225,7 +229,7 @@ public final class LocaleTranslator {
             if (root.findViewWithTag("faceforge-national-flag-frame") != null) return;
             FlagFrame frame = new FlagFrame(activity, lang);
             frame.setTag("faceforge-national-flag-frame");
-            frame.setClickable(false);
+            frame.setClickable(true);
             frame.setFocusable(false);
             root.addView(frame, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -312,6 +316,7 @@ public final class LocaleTranslator {
     private static final class WorkshopTileFrame extends View {
         private final String lang;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF telegramBounds = new RectF();
         private final int[] colors;
         WorkshopTileFrame(Context context, String language) {
             super(context);
@@ -322,6 +327,7 @@ public final class LocaleTranslator {
                     ? new int[]{Color.rgb(205, 20, 35), Color.rgb(255, 205, 20), Color.rgb(205, 20, 35)}
                     : new int[]{Color.rgb(20, 95, 235), Color.WHITE, Color.rgb(225, 25, 45)});
             setWillNotDraw(false);
+            setClickable(true);
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         }
         @Override protected void onDraw(Canvas canvas) {
@@ -337,14 +343,15 @@ public final class LocaleTranslator {
                 int[] location = new int[2];
                 getLocationOnScreen(location);
                 float density = getResources().getDisplayMetrics().density;
-                float gap = 7 * density;
-                float left = bounds.left - location[0];
-                float top = bounds.bottom - location[1] + 8 * density;
+                float gap = 5 * density;
+                float left = Math.max(8 * density, bounds.left - location[0]);
+                float top = bounds.bottom - location[1] + 5 * density;
                 float availableWidth = getWidth() - left * 2;
-                float cardWidth = (availableWidth - gap * 2) / 3f;
+                float buttonWidth = Math.min(108 * density, availableWidth * 0.29f);
+                float cardWidth = (availableWidth - buttonWidth - gap * 3) / 3f;
                 if (cardWidth <= 0) return;
                 String[] names = {"faceforge_workshop_bg", "faceforge_workshop_en", "faceforge_workshop_es"};
-                float maxHeight = Math.min(150 * density, getHeight() - top - 8 * density);
+                float maxHeight = Math.min(38 * density, getHeight() - top - 8 * density);
                 if (maxHeight <= 0) return;
                 for (int i = 0; i < names.length; i++) {
                     int imageId = getResources().getIdentifier(names[i], "drawable", getContext().getPackageName());
@@ -363,14 +370,48 @@ public final class LocaleTranslator {
                     canvas.drawBitmap(artwork, null, dst, paint);
                     artwork.recycle();
                 }
+                float buttonLeft = left + 3 * cardWidth + 3 * gap;
+                float buttonHeight = Math.min(34 * density, maxHeight);
+                float buttonTop = top + (maxHeight - buttonHeight) / 2f;
+                telegramBounds.set(buttonLeft, buttonTop, buttonLeft + buttonWidth, buttonTop + buttonHeight);
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(Color.rgb(0, 136, 204));
+                canvas.drawRoundRect(telegramBounds, 9 * density, 9 * density, paint);
+                paint.setColor(Color.WHITE);
+                paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+                paint.setTextSize(10 * density);
+                String buttonText = "bg".equals(lang) ? "Отвори Telegram"
+                    : ("es".equals(lang) ? "Abrir Telegram" : "Open Telegram");
+                Paint.FontMetrics fm = paint.getFontMetrics();
+                float baseline = telegramBounds.centerY() - (fm.ascent + fm.descent) / 2f;
+                canvas.drawText(buttonText, telegramBounds.centerX() - paint.measureText(buttonText) / 2f,
+                    baseline, paint);
                 postInvalidateDelayed(1500);
             } catch (Exception ignored) {
                 postInvalidateDelayed(700);
             }
         }
+        @Override public boolean onTouchEvent(MotionEvent event) {
+            if (event == null || !telegramBounds.contains(event.getX(), event.getY())) return false;
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://t.me/SamsungGalaxywatchBulgaria"));
+                    getContext().startActivity(intent);
+                } catch (Exception ignored) {}
+                performClick();
+            }
+            return event.getAction() == MotionEvent.ACTION_DOWN
+                || event.getAction() == MotionEvent.ACTION_UP;
+        }
+        @Override public boolean performClick() {
+            super.performClick();
+            return true;
+        }
     }
 
-    /** Shows the approved localized translator-credit dialog once after installation.
+    /** Shows the approved localized translator-credit dialog once after installation. */
     public static void showWelcome(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         SharedPreferences prefs = activity.getSharedPreferences("faceforge_localization", Context.MODE_PRIVATE);
