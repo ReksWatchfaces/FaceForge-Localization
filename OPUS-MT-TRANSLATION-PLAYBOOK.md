@@ -5,7 +5,7 @@ Reusable translation method established and validated on FaceForge. Keep this gu
 ## Verified baseline
 
 - Repository: `ReksWatchfaces/FaceForge-Localization`
-- Working branch: `opus-mt-full-test` (do not copy this work to `main automatically).
+- Working branch: `opus-mt-full-test` (do not copy this work to `main`).
 - FaceForge source language: Russian.
 - Models used:
   - Bulgarian: `Helsinki-NLP/opus-mt-ru-bg`
