@@ -324,12 +324,17 @@ public final class LocaleTranslator {
         if (label == null) label = view.getContentDescription();
         String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
         if (value.contains("набирателна работилница")
+                || value.contains("набирателна")
                 || value.contains("майсторка работилница")
+                || value.contains("работилница за циферблати")
                 || value.contains("набирательная мастерская")
+                || value.contains("мастерская циферблатов")
                 || value.contains("watch face workshop")
                 || value.contains("watchface workshop")
                 || value.contains("dial workshop")
-                || value.contains("taller de esferas")) {
+                || value.contains("watch faces")
+                || value.contains("taller de esferas")
+                || value.contains("taller de esferas de reloj")) {
             return view;
         }
         if (view instanceof ViewGroup) {
@@ -358,7 +363,7 @@ public final class LocaleTranslator {
             super(context);
             lang = language;
             setWillNotDraw(false);
-            setClickable(false);
+            setClickable(true);
             setFocusable(false);
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         }
