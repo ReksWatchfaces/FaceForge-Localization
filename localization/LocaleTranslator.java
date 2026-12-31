@@ -246,7 +246,8 @@ public final class LocaleTranslator {
             if (root.findViewWithTag("faceforge-workshop-tile-frame") != null) return;
             WorkshopTileFrame frame = new WorkshopTileFrame(activity, language());
             frame.setTag("faceforge-workshop-tile-frame");
-            frame.setClickable(true);
+            // Only the artwork region handles touches; the rest of the app stays interactive.
+            frame.setClickable(false);
             frame.setFocusable(false);
             root.addView(frame, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -313,102 +314,183 @@ public final class LocaleTranslator {
         return null;
     }
 
+
+    /** Finds the actual workshop heading in the Android view tree. */
+    private static View findWorkshopTitleView(View view) {
+        if (view == null) return null;
+        CharSequence label = null;
+        if (view instanceof TextView) label = ((TextView) view).getText();
+        if (label == null) label = view.getContentDescription();
+        String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
+        if (value.contains("набирателна работилница")
+                || value.contains("майсторка работилница")
+                || value.contains("набирательная мастерская")
+                || value.contains("watch face workshop")
+                || value.contains("watchface workshop")
+                || value.contains("dial workshop")
+                || value.contains("taller de esferas")) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findWorkshopTitleView(group.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Replaces the watch glyph on the right side of the workshop card.
+     * The transparent full-screen host consumes touches only over the image,
+     * so all original FaceForge controls remain interactive everywhere else.
+     */
     private static final class WorkshopTileFrame extends View {
         private String lang;
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         private final RectF artworkBounds = new RectF();
+        private Bitmap artwork;
+        private boolean pressedOnArtwork;
 
         WorkshopTileFrame(Context context, String language) {
             super(context);
             lang = language;
             setWillNotDraw(false);
-            setClickable(true);
+            setClickable(false);
+            setFocusable(false);
             setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+
+        private void loadArtworkIfNeeded() {
+            String currentLanguage = language();
+            if (artwork != null && currentLanguage.equals(lang)) return;
+            if (artwork != null && !artwork.isRecycled()) artwork.recycle();
+            artwork = null;
+            lang = currentLanguage;
+
+            String imageName = "bg".equals(lang) ? "faceforge_workshop_bg"
+                : ("es".equals(lang) ? "faceforge_workshop_es" : "faceforge_workshop_en");
+            int imageId = getResources().getIdentifier(
+                imageName, "drawable", getContext().getPackageName());
+            if (imageId != 0) {
+                try {
+                    artwork = BitmapFactory.decodeResource(getResources(), imageId);
+                } catch (Exception ignored) {
+                    artwork = null;
+                }
+            }
         }
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             try {
-                // Refresh the selected artwork if the system language changed
-                // while this Activity is still alive.
-                String currentLanguage = language();
-                if (!currentLanguage.equals(lang)) {
-                    lang = currentLanguage;
-                    artworkBounds.setEmpty();
-                }
-
-                Rect credit = findAuthorCreditBounds(getRootView());
-                if (credit == null) {
-                    postInvalidateDelayed(400);
-                    return;
-                }
-
-                int[] location = new int[2];
-                getLocationOnScreen(location);
-                float density = getResources().getDisplayMetrics().density;
-                float top = credit.bottom - location[1] + 7 * density;
-                float availableWidth = Math.max(0, getWidth() - 32 * density);
-                float maxWidth = Math.min(availableWidth, 300 * density);
-                float maxHeight = Math.min(76 * density, getHeight() - top - 8 * density);
-                if (maxWidth <= 0 || maxHeight <= 0) {
-                    artworkBounds.setEmpty();
-                    return;
-                }
-
-                // All three language assets are packaged in the APK, but only
-                // the one matching the phone language is displayed.
-                String imageName = "bg".equals(lang) ? "faceforge_workshop_bg"
-                    : ("es".equals(lang) ? "faceforge_workshop_es" : "faceforge_workshop_en");
-                int imageId = getResources().getIdentifier(
-                    imageName, "drawable", getContext().getPackageName());
-                if (imageId == 0) {
-                    artworkBounds.setEmpty();
-                    return;
-                }
-
-                Bitmap artwork = BitmapFactory.decodeResource(getResources(), imageId);
+                loadArtworkIfNeeded();
                 if (artwork == null || artwork.isRecycled()) {
                     artworkBounds.setEmpty();
+                    postInvalidateDelayed(500);
                     return;
                 }
 
-                float scale = Math.min(maxWidth / artwork.getWidth(), maxHeight / artwork.getHeight());
-                float drawWidth = artwork.getWidth() * scale;
-                float drawHeight = artwork.getHeight() * scale;
-                float left = (getWidth() - drawWidth) / 2f;
-                float imageTop = top + (maxHeight - drawHeight) / 2f;
-                artworkBounds.set(left, imageTop, left + drawWidth, imageTop + drawHeight);
+                View title = findWorkshopTitleView(getRootView());
+                if (title == null) {
+                    artworkBounds.setEmpty();
+                    postInvalidateDelayed(350);
+                    return;
+                }
 
-                paint.setStyle(Paint.Style.FILL);
-                paint.setShader(null);
-                paint.setAlpha(255);
+                // Walk upward from the workshop heading to the rounded workshop card.
+                View card = null;
+                View current = title;
+                float density = getResources().getDisplayMetrics().density;
+                int rootWidth = getRootView().getWidth();
+                int rootHeight = getRootView().getHeight();
+                while (current != null) {
+                    int width = current.getWidth();
+                    int height = current.getHeight();
+                    if (current instanceof ViewGroup
+                            && width >= rootWidth * 0.72f
+                            && height >= 145 * density
+                            && width > height * 1.10f
+                            && height < rootHeight * 0.52f) {
+                        card = current;
+                        break;
+                    }
+                    android.view.ViewParent parent = current.getParent();
+                    current = parent instanceof View ? (View) parent : null;
+                }
+                if (card == null) {
+                    artworkBounds.setEmpty();
+                    postInvalidateDelayed(350);
+                    return;
+                }
+
+                int[] frameLocation = new int[2];
+                int[] cardLocation = new int[2];
+                getLocationOnScreen(frameLocation);
+                card.getLocationOnScreen(cardLocation);
+                float cardWidth = card.getWidth();
+                float cardHeight = card.getHeight();
+
+                // The right-hand circular watch-icon area: 58%-94% of card width
+                // and 25%-75% of card height, matching the original clock position.
+                float targetLeft = cardLocation[0] - frameLocation[0] + cardWidth * 0.58f;
+                float targetTop = cardLocation[1] - frameLocation[1] + cardHeight * 0.25f;
+                float targetWidth = cardWidth * 0.36f;
+                float targetHeight = cardHeight * 0.50f;
+                float side = Math.min(targetWidth, targetHeight);
+                float left = targetLeft + (targetWidth - side) / 2f;
+                float top = targetTop + (targetHeight - side) / 2f;
+                artworkBounds.set(left, top, left + side, top + side);
+
                 canvas.drawBitmap(artwork, null,
-                    new Rect((int)left, (int)imageTop, (int)(left + drawWidth),
-                        (int)(imageTop + drawHeight)), paint);
-                artwork.recycle();
-                postInvalidateDelayed(1000);
+                    new Rect((int) left, (int) top, (int) (left + side), (int) (top + side)),
+                    paint);
             } catch (Exception ignored) {
-                postInvalidateDelayed(700);
+                artworkBounds.setEmpty();
+                postInvalidateDelayed(500);
             }
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
-            if (event == null || !artworkBounds.contains(event.getX(), event.getY())) return false;
-            if (event.getAction() == MotionEvent.ACTION_UP) {
-                try {
-                    Intent intent = new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://t.me/SamsungGalaxywatchBulgaria"));
-                    getContext().startActivity(intent);
-                } catch (Exception ignored) {}
-                performClick();
+            if (event == null) return false;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                pressedOnArtwork = artworkBounds.contains(event.getX(), event.getY());
+                return pressedOnArtwork;
             }
-            return event.getAction() == MotionEvent.ACTION_DOWN
-                || event.getAction() == MotionEvent.ACTION_UP;
+            if (action == MotionEvent.ACTION_UP) {
+                boolean activate = pressedOnArtwork
+                    && artworkBounds.contains(event.getX(), event.getY());
+                pressedOnArtwork = false;
+                if (activate) {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://t.me/SamsungGalaxywatchBulgaria"));
+                        getContext().startActivity(intent);
+                    } catch (Exception ignored) {}
+                    performClick();
+                    return true;
+                }
+                return false;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                boolean wasPressed = pressedOnArtwork;
+                pressedOnArtwork = false;
+                return wasPressed;
+            }
+            return pressedOnArtwork;
         }
 
         @Override public boolean performClick() {
             super.performClick();
             return true;
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            if (artwork != null && !artwork.isRecycled()) artwork.recycle();
+            artwork = null;
+            super.onDetachedFromWindow();
         }
     }
 
