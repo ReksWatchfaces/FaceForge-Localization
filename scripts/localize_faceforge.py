@@ -124,6 +124,8 @@ def translate_all(strings, target, on_batch=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("decoded", type=pathlib.Path)
+    ap.add_argument("--bg-final-csv", type=pathlib.Path,
+                    help="QA-passed Bulgarian translation CSV (russian,bg)")
     args = ap.parse_args()
     root = args.decoded
     # Replace the old profile link everywhere it is stored as plain text.
@@ -188,9 +190,35 @@ def main():
     except Exception:
         cache = {}
     translations = {}
-    for lang in LANGS:
+    # Generate EN first so it is available as the fallback for any missing BG row.
+    for lang in ("en", "bg", "es"):
+        if lang == "bg" and args.bg_final_csv:
+            import csv
+            if not args.bg_final_csv.is_file():
+                raise SystemExit(f"QA-passed Bulgarian CSV not found: {args.bg_final_csv}")
+            with args.bg_final_csv.open("r", encoding="utf-8-sig", newline="") as source_file:
+                reader = csv.DictReader(source_file)
+                if not {"russian", "bg"}.issubset(set(reader.fieldnames or [])):
+                    raise SystemExit("Bulgarian CSV must contain russian and bg columns")
+                bg_map = {}
+                for row in reader:
+                    source = row.get("russian", "")
+                    value = row.get("bg", "").strip()
+                    if source and value:
+                        bg_map[source] = value
+            missing_bg = [source for source in strings if not bg_map.get(source)]
+            translations["bg"] = {
+                i: bg_map.get(source) or translations["en"][i]
+                for i, source in enumerate(strings)
+            }
+            print(
+                f"Loaded QA-passed Bulgarian CSV: {len(bg_map)} rows; "
+                f"{len(missing_bg)} missing UI strings use English fallback.",
+                flush=True
+            )
+            continue
         known = cache.get(lang, {})
-        # Refresh Bulgarian only: previous cached translations need correction.
+        # Refresh Bulgarian only when no QA-final CSV was supplied.
         missing = [source for source in strings if not known.get(source)]
         if missing:
             print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
