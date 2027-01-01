@@ -29,6 +29,24 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Load and validate saved translation settings
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("localization/translation-settings.json")
+          settings = json.loads(p.read_text(encoding="utf-8"))
+          assert settings["profile"] == "faceforge-bg-en-es"
+          assert settings["locales"] == ["bg", "en", "es"]
+          assert settings["primary_locale"] == "bg"
+          assert settings["bulgarian"]["source"] == "qa-final-csv"
+          assert settings["fallback"]["locale"] == "en"
+          assert settings["fallback"]["when_bulgarian_is_missing"] is True
+          assert settings["preserve_existing_locales"] == ["en", "es"]
+          assert settings["translation_cache"]["enabled"] is True
+          print("Loaded saved FaceForge BG/EN/ES translation settings.")
+          PY
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
