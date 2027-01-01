@@ -219,7 +219,7 @@ public final class LocaleTranslator {
             ImageView telegram = new ImageView(activity);
             telegram.setTag("faceforge-telegram-floating");
             try {
-                String icon = "es".equals(language()) ? "esp.png" : "eng.png";
+                String icon = "bg".equals(language()) ? "bg.png" : ("es".equals(language()) ? "esp.png" : "eng.png");
                 InputStream in=activity.getAssets().open("locale-icons/"+icon);
                 telegram.setImageBitmap(BitmapFactory.decodeStream(in)); in.close();
             } catch(Exception ignored) { telegram.setImageResource(android.R.drawable.sym_action_chat); }

@@ -56,18 +56,20 @@ jobs:
       - name: Install shared BG-EN-ES icon artwork for launcher and Telegram button
         run: |
           set -euxo pipefail
+          test -s localization/bg.png
           test -s localization/eng.png
           test -s localization/esp.png
           mkdir -p decoded/assets/locale-icons
           mkdir -p decoded/res/drawable-nodpi
           mkdir -p decoded/res/drawable-bg-nodpi
           mkdir -p decoded/res/drawable-es-nodpi
+          install -D localization/bg.png decoded/assets/locale-icons/bg.png
           install -D localization/eng.png decoded/assets/locale-icons/eng.png
           install -D localization/esp.png decoded/assets/locale-icons/esp.png
           # The exact same artwork is used by the floating Telegram button and launcher.
           install -D localization/eng.png decoded/res/drawable-nodpi/faceforge_launcher.png
-          # No separate Bulgarian artwork was uploaded: use the existing shared EN image for BG.
-          install -D localization/eng.png decoded/res/drawable-bg-nodpi/faceforge_launcher.png
+          # Use the existing Bulgarian artwork for both the Telegram button and launcher.
+          install -D localization/bg.png decoded/res/drawable-bg-nodpi/faceforge_launcher.png
           install -D localization/esp.png decoded/res/drawable-es-nodpi/faceforge_launcher.png
           python - <<'PY'
           from pathlib import Path
@@ -81,6 +83,7 @@ jobs:
           p.write_text(s, encoding="utf-8")
           print("Installed the same EN/ES artwork for launcher and Telegram floating button.")
           PY
+          test -s decoded/assets/locale-icons/bg.png
           test -s decoded/assets/locale-icons/eng.png
           test -s decoded/assets/locale-icons/esp.png
           test -s decoded/res/drawable-nodpi/faceforge_launcher.png
