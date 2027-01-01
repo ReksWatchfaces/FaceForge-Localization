@@ -46,6 +46,13 @@ public final class LocaleTranslator {
     }
 
     private static String language() {
+        Context context = appContext;
+        String saved = selectedLanguage;
+        if (saved == null && context != null) {
+            saved = context.getSharedPreferences("faceforge_localization", Context.MODE_PRIVATE)
+                .getString("selected_language", null);
+        }
+        if ("bg".equals(saved) || "en".equals(saved) || "es".equals(saved)) return saved;
         String code = Locale.getDefault().getLanguage();
         return ("bg".equals(code) || "es".equals(code)) ? code : "en";
     }
