@@ -14,7 +14,10 @@ def main():
  if any(not r["english"].strip() or not r["spanish"].strip() for r in rows): raise SystemExit("Approved EN/ES catalogue has empty values")
  model_id="Helsinki-NLP/opus-mt-en-bg"
  tok=MarianTokenizer.from_pretrained(model_id); model=MarianMTModel.from_pretrained(model_id)
- device="cuda" if torch.cuda.is_available() else "cpu";model.to(device).eval()\n if device=="cpu":\n  torch.set_num_threads(max(1, min(4, torch.get_num_threads())))
+ device="cuda" if torch.cuda.is_available() else "cpu"
+ model.to(device).eval()
+ if device=="cpu":
+  torch.set_num_threads(max(1, min(4, torch.get_num_threads())))
  src=[r["english"].strip() for r in rows]; out=[]
  with torch.inference_mode():
   for i in range(0,len(src),a.batch_size):
