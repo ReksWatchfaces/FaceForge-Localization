@@ -219,11 +219,21 @@ def main():
         cache = {}
     if not isinstance(cache, dict):
         cache = {}
-    cache["_engine"] = "opus-mt-v5-en-es"
+    # English was previously populated by an unreliable/partially stale cache.
+    # Invalidate EN exactly once; preserve the already-working Spanish catalogue.
+    EN_ENGINE = "opus-mt-ru-en-v6-clean"
+    if cache.get("_engine_en") != EN_ENGINE:
+        print("Invalidating stale English translation cache; rebuilding RU -> EN.", flush=True)
+        cache["en"] = {}
+        cache["_engine_en"] = EN_ENGINE
+        temporary_cache = cache_path.with_suffix(".tmp")
+        temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+        temporary_cache.replace(cache_path)
+
     translations = {}
     for lang in LANGS:
         known = cache.get(lang, {})
-        # Reuse any existing language cache and generate the missing BG catalogue.
+        # Keep the existing Spanish catalogue; rebuild only English when its engine version changes.
         missing = [source for source in strings if not known.get(source)]
         if missing:
             print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
@@ -232,14 +242,14 @@ def main():
                 # never discards hours of already translated strings.
                 known.update({missing[i]: value for i, value in batch_values.items()})
                 cache[lang] = known
-                cache["_engine"] = "opus-mt-v4-bg-en-es"
+                cache["_engine_en"] = EN_ENGINE
                 temporary_cache = cache_path.with_suffix(".tmp")
                 temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
                 temporary_cache.replace(cache_path)
             new_values = translate_all(missing, lang, on_batch=save_completed_batch)
             known.update({source: new_values[i] for i, source in enumerate(missing)})
             cache[lang] = known
-            cache["_engine"] = "opus-mt-v3-en-es"
+            cache["_engine_en"] = EN_ENGINE
             cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         else:
             print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
