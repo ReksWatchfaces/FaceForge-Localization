@@ -169,12 +169,30 @@ def translate_all(strings, target, on_batch=None):
         else:
             # RU->EN is common to both target languages. Reuse the completed
             # English stage instead of running the same OPUS model three times.
-            missing_positions = [i for i, source in enumerate(safe_texts) if source not in ENGLISH_CACHE]
+            # A cache key may exist while its RU->EN value is empty (for
+            # example, an older interrupted/invalid run). Treat empty values as
+            # cache misses and regenerate them from the Russian source.
+            missing_positions = [
+                i for i, source in enumerate(safe_texts)
+                if not str(ENGLISH_CACHE.get(source, "")).strip()
+            ]
             if missing_positions:
                 missing_sources = [safe_texts[i] for i in missing_positions]
                 missing_english = opus_translate_texts(missing_sources, "ru-en")
-                ENGLISH_CACHE.update(zip(missing_sources, missing_english))
+                for position, source, value in zip(missing_positions, missing_sources, missing_english):
+                    if not value or not value.strip():
+                        raise RuntimeError(
+                            f"OPUS-MT ru-en: empty intermediate English for source item "
+                            f"{offset + position + 1}; source={source[:180]!r}"
+                        )
+                    ENGLISH_CACHE[source] = value
             english = [ENGLISH_CACHE[source] for source in safe_texts]
+            empty_english = [i for i, value in enumerate(english) if not value or not value.strip()]
+            if empty_english:
+                raise RuntimeError(
+                    f"Invalid RU->EN cache: {len(empty_english)} empty values; "
+                    f"first batch item={empty_english[0] + 1}"
+                )
             pair = "en-bg" if target == "bg" else "en-es"
             translated = opus_translate_texts(english, pair)
         # OPUS can occasionally return an empty hypothesis for an otherwise
