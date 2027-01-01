@@ -83,9 +83,42 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Mi esfera";
             return "My Number";
         }
-        // Correct known FaceForge home-screen labels without changing the existing
-        // translation catalogue or already translated strings.
+        // Correct additional English home-screen/editor labels reported from device screenshots.
         String normalized = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        if (normalized.equals("hourgalaxy") || normalized.equals("watchgalaxy")) {
+            if ("bg".equals(lang)) return "WatchGalaxy";
+            if ("es".equals(lang)) return "WatchGalaxy";
+            return "WatchGalaxy";
+        }
+        if (normalized.equals("imports of huawei / wear os / zepp")
+                || normalized.equals("import from huawei / wear os / zepp")) {
+            if ("bg".equals(lang)) return "Импорт от Huawei / Wear OS / Zepp";
+            if ("es".equals(lang)) return "Importar desde Huawei / Wear OS / Zepp";
+            return "Import from Huawei / Wear OS / Zepp";
+        }
+        if (normalized.equals("an empty canvas in the editor")
+                || normalized.equals("a blank canvas in the editor")) {
+            if ("bg".equals(lang)) return "Празно платно в редактора";
+            if ("es".equals(lang)) return "Un lienzo en blanco en el editor";
+            return "A blank canvas in the editor";
+        }
+        if (normalized.equals("apk for clocks and apps")
+                || normalized.equals("watch and app apk files")) {
+            if ("bg".equals(lang)) return "APK файлове за часовници и приложения";
+            if ("es".equals(lang)) return "Archivos APK para relojes y aplicaciones";
+            return "Watch and app APK files";
+        }
+        if (normalized.equals("qr zepp from image or photo")
+                || normalized.equals("import zepp qr code from image or photo")) {
+            if ("bg".equals(lang)) return "Импортиране на Zepp QR код от изображение или снимка";
+            if ("es".equals(lang)) return "Importar código QR de Zepp desde una imagen o foto";
+            return "Import Zepp QR code from image or photo";
+        }
+        if (normalized.equals("vorkshop") || normalized.equals("workshop")) {
+            if ("bg".equals(lang)) return "Работилница";
+            if ("es".equals(lang)) return "Taller";
+            return "Workshop";
+        }
         if (normalized.equals("инструкция") || normalized.equals("инструкции")
                 || normalized.equals("руководство") || normalized.equals("помощь")) {
             if ("bg".equals(lang)) return "Инструкции";
