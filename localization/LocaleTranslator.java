@@ -48,18 +48,18 @@ public final class LocaleTranslator {
     }
 
     private static String language() {
-        String system = Locale.getDefault().getLanguage();
-        // Supported Android system locales always take priority, so changing
-        // the phone language immediately changes both app and floating-button art.
-        if ("es".equals(system)) return "es";
-        if ("en".equals(system)) return "en";
+        // An explicit in-app choice wins. Until the user chooses, follow the
+        // Android locale when supported and use Bulgarian as the project default.
         String saved = selectedLanguage;
         Context context = appContext;
         if (saved == null && context != null) {
             saved = context.getSharedPreferences("faceforge_localization", Context.MODE_PRIVATE)
                 .getString("selected_language", null);
         }
-        return "es".equals(saved) ? "es" : "en";
+        if ("bg".equals(saved) || "en".equals(saved) || "es".equals(saved)) return saved;
+        String system = Locale.getDefault().getLanguage();
+        if ("bg".equals(system) || "en".equals(system) || "es".equals(system)) return system;
+        return "bg";
     }
 
     public static String translate(String source) {
@@ -171,14 +171,14 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Gota";
             return "Drop";
         }
-        int column = "es".equals(lang) ? 1 : 0;
+        int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
         Properties map = load();
         if (map == null) return source;
         String key = Base64.encodeToString(source.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.NO_PADDING);
         String packed = map.getProperty(key);
         if (packed == null) return source;
         String[] values = packed.split(",", -1);
-        if (values.length != 2 || values[column].isEmpty()) return source;
+        if (values.length != 3 || values[column].isEmpty()) return source;
         try {
             return new String(Base64.decode(values[column], Base64.NO_WRAP), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException ex) {
@@ -207,9 +207,10 @@ public final class LocaleTranslator {
             lp.topMargin=(int)(76*d); lp.rightMargin=(int)(12*d);
             root.addView(language,lp);
             language.setOnClickListener(v -> {
-                String[] labels={"🇬🇧  English","🇪🇸  Español"};
-                String[] codes={"en","es"};
-                new AlertDialog.Builder(activity).setTitle("Language")
+                String[] labels={"🇧🇬  Български","🇬🇧  English","🇪🇸  Español"};
+                String[] codes={"bg","en","es"};
+                String title = "bg".equals(language()) ? "Език" : ("es".equals(language()) ? "Idioma" : "Language");
+                new AlertDialog.Builder(activity).setTitle(title)
                     .setItems(labels,(dialog,which)->{
                         selectedLanguage=codes[which];
                         activity.getSharedPreferences("faceforge_localization",Context.MODE_PRIVATE).edit().putString("selected_language",codes[which]).apply();
@@ -221,7 +222,7 @@ public final class LocaleTranslator {
             ImageView telegram = new ImageView(activity);
             telegram.setTag("faceforge-telegram-floating");
             try {
-                String phoneLanguage = Locale.getDefault().getLanguage();
+                String phoneLanguage = language();
                 String icon = "bg".equals(phoneLanguage) ? "bg.png" : ("es".equals(phoneLanguage) ? "esp.png" : "eng.png");
                 InputStream in=activity.getAssets().open("locale-icons/"+icon);
                 try { telegram.setImageBitmap(BitmapFactory.decodeStream(in)); } finally { in.close(); }
@@ -294,10 +295,10 @@ public final class LocaleTranslator {
     }
 
     private static void openTelegram(Context context,String url) {
-        Uri uri = Uri.parse("https://t.me/SamsungGalaxywatchBulgaria");
+        Uri uri = Uri.parse(url);
         Intent telegram = new Intent(Intent.ACTION_VIEW, uri);
         telegram.addCategory(Intent.CATEGORY_BROWSABLE);
-        telegram.setPackage("org.telegram.messenger.web");
+        telegram.setPackage("org.telegram.messenger");
         if (!(context instanceof Activity)) telegram.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
             context.startActivity(telegram);
