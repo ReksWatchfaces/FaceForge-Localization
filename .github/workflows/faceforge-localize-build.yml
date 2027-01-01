@@ -59,6 +59,40 @@ jobs:
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
 
+      - name: Replace legacy screenshot author tag in APK
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("decoded")
+          replacements = {
+              b"ru_Sheriff79": b"Georgi Zahariev",
+              b"ru_sheriff79": b"Georgi Zahariev",
+              b"RU_Sheriff79": b"Georgi Zahariev",
+          }
+          changed = []
+          for path in root.rglob("*"):
+              if not path.is_file():
+                  continue
+              try:
+                  data = path.read_bytes()
+              except OSError:
+                  continue
+              updated = data
+              count = 0
+              for old, new in replacements.items():
+                  count += updated.count(old)
+                  updated = updated.replace(old, new)
+              if count:
+                  path.write_bytes(updated)
+                  changed.append((str(path), count))
+          total = sum(count for _, count in changed)
+          print(f"Replaced {total} legacy author tag occurrence(s) in decoded APK.")
+          for path, count in changed:
+              print(f"{path}: {count}")
+          if not changed:
+              print("No ru_Sheriff79 variants found in decoded APK; no binary changes made.")
+          PY
+
       - name: Install shared BG-EN-ES icon artwork for launcher and Telegram button
         run: |
           set -euxo pipefail
