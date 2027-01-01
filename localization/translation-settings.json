@@ -1,0 +1,31 @@
+{
+  "profile": "faceforge-bg-en-es",
+  "source_apk": "FaceForge_2.29_unprotected.apk",
+  "locales": ["bg", "en", "es"],
+  "primary_locale": "bg",
+  "bulgarian": {
+    "source": "qa-final-csv",
+    "artifact_run_id": 53090620485,
+    "artifact_name": "FaceForge-Bulgarian-Final-QA",
+    "file": "opus-mt-bg-final.csv",
+    "require_clean_qa_report": true,
+    "empty_translations_allowed": 0,
+    "placeholder_mismatches_allowed": 0,
+    "remaining_flagged_allowed": 0
+  },
+  "fallback": {
+    "locale": "en",
+    "when_bulgarian_is_missing": true
+  },
+  "preserve_existing_locales": ["en", "es"],
+  "translation_cache": {
+    "enabled": true,
+    "path": "faceforge-translations-cache.json",
+    "save_completed_batches": true
+  },
+  "build": {
+    "launcher_name": "FaceForge GZ",
+    "apk_artifact_name": "FaceForge",
+    "artifact_retention_days": 30
+  }
+}
