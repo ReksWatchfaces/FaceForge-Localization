@@ -6,7 +6,7 @@ import torch
 from transformers import MarianMTModel,MarianTokenizer
 def main():
  p=argparse.ArgumentParser()
- p.add_argument("--input",required=True,type=Path);p.add_argument("--output",required=True,type=Path);p.add_argument("--batch-size",type=int,default=16)
+ p.add_argument("--input",required=True,type=Path);p.add_argument("--output",required=True,type=Path);p.add_argument("--batch-size",type=int,default=64)
  a=p.parse_args()
  with a.input.open(encoding="utf-8-sig",newline="") as f: rows=list(csv.DictReader(f))
  if not rows or not {"russian","english","spanish"}.issubset(rows[0]): raise SystemExit("Expected approved russian,english,spanish catalogue")
@@ -14,13 +14,13 @@ def main():
  if any(not r["english"].strip() or not r["spanish"].strip() for r in rows): raise SystemExit("Approved EN/ES catalogue has empty values")
  model_id="Helsinki-NLP/opus-mt-en-bg"
  tok=MarianTokenizer.from_pretrained(model_id); model=MarianMTModel.from_pretrained(model_id)
- device="cuda" if torch.cuda.is_available() else "cpu";model.to(device).eval()
+ device="cuda" if torch.cuda.is_available() else "cpu";model.to(device).eval()\n if device=="cpu":\n  torch.set_num_threads(max(1, min(4, torch.get_num_threads())))
  src=[r["english"].strip() for r in rows]; out=[]
  with torch.inference_mode():
   for i in range(0,len(src),a.batch_size):
    batch=tok(src[i:i+a.batch_size],return_tensors="pt",padding=True,truncation=True,max_length=512)
    batch={k:v.to(device) for k,v in batch.items()}
-   generated=model.generate(**batch,max_new_tokens=192,num_beams=4)
+   generated=model.generate(**batch,max_new_tokens=128,num_beams=1)
    out.extend(tok.batch_decode(generated,skip_special_tokens=True))
    print(f"EN->BG: completed {min(i+a.batch_size,len(src))}/{len(src)}",flush=True)
  ph=re.compile(r"%(?:\d+\$)?[-+# 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]")
