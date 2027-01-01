@@ -47,8 +47,89 @@ public final class LocaleTranslator {
     }
 
     private static String language() {
+        Context context = appContext;
+        if (context != null) {
+            String selected = context.getSharedPreferences("faceforge_ui", Context.MODE_PRIVATE)
+                .getString("language_override", "auto");
+            if ("bg".equals(selected) || "en".equals(selected) || "es".equals(selected)) return selected;
+        }
         String code = Locale.getDefault().getLanguage();
         return ("bg".equals(code) || "es".equals(code)) ? code : "en";
+    }
+
+    /** Adds a compact, persistent language selector to the top-right of the app window. */
+    public static void installLanguageSelector(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> {
+            if (!(decor instanceof ViewGroup)) return;
+            ViewGroup root = (ViewGroup) decor;
+            if (root.findViewWithTag("faceforge-language-selector") != null) return;
+            TextView button = new TextView(activity);
+            button.setTag("faceforge-language-selector");
+            button.setTextColor(Color.WHITE);
+            button.setTextSize(12);
+            button.setGravity(Gravity.CENTER);
+            button.setPadding(dp(activity, 11), dp(activity, 7), dp(activity, 11), dp(activity, 7));
+            button.setElevation(dp(activity, 12));
+            button.setBackground(selectorBackground(activity));
+            button.setOnClickListener(v -> showLanguageDialog(activity));
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.RIGHT);
+            lp.setMargins(0, dp(activity, 42), dp(activity, 12), 0);
+            root.addView(button, lp);
+            updateLanguageButton(button);
+        });
+    }
+
+    private static int dp(Context context, int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    private static GradientDrawable selectorBackground(Context context) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.rgb(17, 43, 70));
+        bg.setCornerRadius(dp(context, 18));
+        bg.setStroke(dp(context, 1), Color.rgb(75, 145, 210));
+        return bg;
+    }
+
+    private static void updateLanguageButton(TextView button) {
+        if (button == null) return;
+        String code = language().toUpperCase(Locale.ROOT);
+        String lang = language();
+        String label = "bg".equals(lang) ? "Език" : ("es".equals(lang) ? "Idioma" : "Language");
+        button.setText("🌐 " + code + " ▾  " + label);
+        button.setContentDescription(label);
+    }
+
+    private static void showLanguageDialog(Activity activity) {
+        final String[] values = {"bg", "en", "es", "auto"};
+        final String[] labels = {
+            "🇧🇬 Български", "🇬🇧 English", "🇪🇸 Español",
+            "bg".equals(language()) ? "Автоматично (език на телефона)"
+                : ("es".equals(language()) ? "Automático (idioma del teléfono)"
+                : "Automatic (phone language)")
+        };
+        SharedPreferences prefs = activity.getSharedPreferences("faceforge_ui", Context.MODE_PRIVATE);
+        String selected = prefs.getString("language_override", "auto");
+        int checked = 3;
+        for (int i = 0; i < values.length; i++) if (values[i].equals(selected)) checked = i;
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+            .setTitle("bg".equals(language()) ? "Избор на език"
+                : ("es".equals(language()) ? "Seleccionar idioma" : "Choose language"))
+            .setSingleChoiceItems(labels, checked, (d, which) -> {
+                String before = language();
+                prefs.edit().putString("language_override", values[which]).apply();
+                String after = language();
+                d.dismiss();
+                if (!before.equals(after) || "auto".equals(values[which])) activity.recreate();
+            })
+            .setNegativeButton("bg".equals(language()) ? "Отказ"
+                : ("es".equals(language()) ? "Cancelar" : "Cancel"), null)
+            .create();
+        dialog.show();
     }
 
     public static String translate(String source) {
