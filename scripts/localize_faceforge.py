@@ -148,7 +148,29 @@ def translate_all(strings, target, on_batch=None):
         elapsed = max(time.monotonic() - translation_started, 0.001)
         rate = len(result) / elapsed * 60
         print(f"OPUS-MT {target}: {batch_no}/{batch_count} batches ({len(result)}/{len(strings)} strings); {rate:.1f} strings/min", flush=True)
-    if len(result) != len(strings) or any(not v for v in result.values()):
+    # Marian occasionally emits an empty sequence for an individual short UI
+    # string even though the batch completes. Retry those entries alone rather
+    # than failing the entire multi-hour localization run or caching blanks.
+    empty_indices = [idx for idx, value in result.items() if not value.strip()]
+    for idx in empty_indices:
+        source = strings[idx]
+        safe, saved = protect(source)
+        recovered = ""
+        for attempt in range(1, 4):
+            english_one = opus_translate_texts([safe], "ru-en")[0].strip()
+            if target == "en":
+                recovered = english_one
+            elif english_one:
+                pair = "en-bg" if target == "bg" else "en-es"
+                recovered = opus_translate_texts([english_one], pair)[0].strip()
+            if recovered:
+                recovered = unprotect(recovered, saved)
+                print(f"Recovered empty {target} translation at index {idx} (attempt {attempt}).", flush=True)
+                break
+        if not recovered:
+            raise RuntimeError(f"OPUS-MT returned an empty {target} translation after 3 retries; source={source!r}")
+        result[idx] = recovered
+    if len(result) != len(strings):
         raise RuntimeError(f"Incomplete OPUS-MT {target} translation: {len(result)}/{len(strings)}")
     return result
 
