@@ -213,11 +213,18 @@ public final class LocaleTranslator {
             lp.topMargin=(int)(76*d); lp.rightMargin=(int)(12*d);
             root.addView(language,lp);
             language.setOnClickListener(v -> {
-                String[] labels={"🇧🇬  Български","🇬🇧  English","🇪🇸  Español"};
                 String[] codes={"bg","en","es"};
-                // Keep the language-picker control in the phone's system language,
-                // regardless of the app language selected inside the picker.
+                // Localize every option using the PHONE language, not the
+                // currently selected FaceForge language.
                 String phoneLang = phoneUiLanguage();
+                String[] labels;
+                if ("en".equals(phoneLang)) {
+                    labels = new String[]{"🇧🇬  Bulgarian","🇬🇧  English","🇪🇸  Spanish"};
+                } else if ("es".equals(phoneLang)) {
+                    labels = new String[]{"🇧🇬  Búlgaro","🇬🇧  Inglés","🇪🇸  Español"};
+                } else {
+                    labels = new String[]{"🇧🇬  Български","🇬🇧  Английски","🇪🇸  Испански"};
+                }
                 String title = "bg".equals(phoneLang) ? "Език" : ("es".equals(phoneLang) ? "Idioma" : "Language");
                 new AlertDialog.Builder(activity).setTitle(title)
                     .setItems(labels,(dialog,which)->{
