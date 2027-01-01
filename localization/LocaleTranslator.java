@@ -549,6 +549,9 @@ public final class LocaleTranslator {
         FlagFrame(Context c, String lang) { super(c); this.lang=lang; density=c.getResources().getDisplayMetrics().density; setWillNotDraw(false); }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
+            // The full-window Union Jack edge pattern creates distracting vertical
+            // strokes on English screens; keep the English UI clean.
+            if ("en".equals(lang)) return;
             float t = Math.max(5*density, getResources().getDisplayMetrics().density*7);
             float w=getWidth(), h=getHeight();
             drawBand(canvas,0,0,w,t,lang);
