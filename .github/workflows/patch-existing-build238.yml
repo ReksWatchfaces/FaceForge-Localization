@@ -94,17 +94,27 @@ jobs:
                       output.append(method)
                       continue
                   candidates += 1
+                  matches = list(start_activity.finditer(method))
+                  if not matches:
+                      output.append(method)
+                      continue
+                  locals_match = re.search(r"(?m)^(\s*\.locals\s+)(\d+)\s*$", method)
+                  if not locals_match:
+                      raise SystemExit(f"Matching link method lacks .locals register declaration: {path}")
+                  old_locals = int(locals_match.group(2))
+                  scratch = "v" + str(old_locals)
+                  method = method[:locals_match.start()] + locals_match.group(1) + str(old_locals + 1) + method[locals_match.end():]
                   def add_package(match):
                       regs = match.group(2).strip()
                       if ".." in regs:
-                          regs = regs.split("..")[-1].strip()
+                          intent_reg = regs.split("..")[-1].strip()
                       else:
-                          regs = [x.strip() for x in regs.split(",")]
-                          if len(regs) < 2:
+                          reg_list = [x.strip() for x in regs.split(",")]
+                          if len(reg_list) < 2:
                               return match.group(1)
-                          regs = regs[1]
-                      return ('    const-string ' + regs + ', "org.telegram.messenger.web"\n' +
-                              '    invoke-virtual {' + regs + ', ' + regs + '}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;\n' +
+                          intent_reg = reg_list[1]
+                      return ('    const-string ' + scratch + ', "org.telegram.messenger.web"\n' +
+                              '    invoke-virtual {' + intent_reg + ', ' + scratch + '}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;\n' +
                               match.group(1))
                   updated, count = start_activity.subn(add_package, method)
                   patched += count
