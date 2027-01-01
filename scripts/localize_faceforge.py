@@ -292,6 +292,20 @@ def main():
                 output.append(f"    move-result-object {reg}")
         path.write_text("\n".join(output) + "\n", encoding="utf-8")
     print(f"Patched {len(occurrences)} UI string occurrences across {len(by_path)} Smali files.", flush=True)
+    # Replace the original author's 4PDA profile action with the community Telegram group.
+    author_link_files = list(root.glob("smali*/ru/sheriff79/faceforge/ui/CityScreenKt$ExternalSyntheticLambda13.smali"))
+    if not author_link_files:
+        raise SystemExit("Author profile link class CityScreenKt$ExternalSyntheticLambda13.smali not found")
+    old_author_url = "https://4pda.to/forum/index.php?showuser=2456369"
+    new_author_url = "https://t.me/SamsungGalaxywatchBulgaria"
+    for author_link_file in author_link_files:
+        author_link_text = author_link_file.read_text(encoding="utf-8", errors="replace")
+        if old_author_url in author_link_text:
+            if author_link_text.count(old_author_url) != 1:
+                raise SystemExit(f"Expected one 4PDA author URL in {author_link_file}")
+            author_link_file.write_text(author_link_text.replace(old_author_url, new_author_url, 1), encoding="utf-8")
+        elif new_author_url not in author_link_text:
+            raise SystemExit(f"Neither the original 4PDA nor the Telegram author URL was found in {author_link_file}")
     # Replace only the existing home-screen credit subtitle; the first-launch dialog stays untouched.
     home_screen = root / "smali_classes2/ru/sheriff79/faceforge/ui/AiScreenKt.smali"
     if not home_screen.exists():
