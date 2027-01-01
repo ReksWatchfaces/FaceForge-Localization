@@ -16,6 +16,7 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
@@ -164,6 +165,25 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Download and verify QA-passed Bulgarian translation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 53090620485 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge-Bulgarian-Final-QA --dir bg-final-input
+          test -s bg-final-input/opus-mt-bg-final.csv
+          python - <<'PY'
+          import csv, json
+          from pathlib import Path
+          report = json.loads(Path("bg-final-input/bg-final-report.json").read_text(encoding="utf-8"))
+          if report.get("status") != "PASS" or report.get("empty_translations") != 0 or report.get("placeholder_mismatches") != 0 or report.get("remaining_flagged") != 0:
+              raise SystemExit(f"Bulgarian QA report is not clean: {report}")
+          with Path("bg-final-input/opus-mt-bg-final.csv").open(encoding="utf-8-sig", newline="") as f:
+              rows = list(csv.DictReader(f))
+          if len(rows) != report.get("rows") or not rows or any(not r.get("russian") or not r.get("bg","").strip() for r in rows):
+              raise SystemExit("Bulgarian CSV is incomplete or contains empty translations")
+          print(f"Verified {len(rows)} QA-passed Bulgarian translations.")
+          PY
+
       - name: Install Argos Translate and language models
         run: |
           python -m pip install --upgrade pip argostranslate
@@ -186,7 +206,7 @@ jobs:
 
       - name: Translate UI and patch locale-aware lookups
         run: |
-          python scripts/localize_faceforge.py decoded
+          python scripts/localize_faceforge.py decoded --bg-final-csv bg-final-input/opus-mt-bg-final.csv
 
       - name: Save translation cache
         if: always() && hashFiles('faceforge-translations-cache.json') != ''
