@@ -265,7 +265,11 @@ public final class LocaleTranslator {
         String packed = map.getProperty(key);
         if (packed == null) return source;
         String[] values = packed.split(",", -1);
-        if (values.length != 3 || values[column].isEmpty()) return source;
+        if (values.length != 3) return source;
+        // Bulgarian is the primary locale, but if a Bulgarian cell is absent,
+        // display the existing English translation instead of Russian text.
+        if ("bg".equals(lang) && values[0].isEmpty()) column = 1;
+        if (values[column].isEmpty()) return source;
         try {
             return new String(Base64.decode(values[column], Base64.NO_WRAP), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException ex) {
