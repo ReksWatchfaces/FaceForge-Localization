@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - '.github/workflows/patch-existing-build238.yml'
+      - 'localization/approved-corrections.csv'
+      - 'scripts/apply_approved_corrections.py'
 
 permissions:
   contents: read
