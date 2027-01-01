@@ -10,9 +10,9 @@ MODELS = {
     "en-es": "Helsinki-NLP/opus-mt-en-es",
 }
 MARKER = re.compile(r"FFLOC(\\d{5})\\s*[:：]?\\s*")
-LITERAL = re.compile(r'const-string(?:/jumbo)?\\s+([vp]\\d+),\\s*("(?:\\\\.|[^"\\\\])*")')
+LITERAL = re.compile(r'const-string(?:/jumbo)?\\s+([vp]\\d+),\\s*("(?:\\.|[^"\\\\])*")')
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
-PLACEHOLDER = re.compile(r'%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]|\\{[A-Za-z0-9_.-]+\\}|\\\\[nrt]')
+PLACEHOLDER = re.compile(r'%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]|\\{[A-Za-z0-9_.-]+\\}|\\[nrt]')
 MAX_SOURCE_TOKENS = 420
 INFERENCE_BATCH_SIZE = 32
 MODEL_CACHE = {}
@@ -26,7 +26,7 @@ def protect(s):
         token = f"FFPH{len(saved):04d}X"
         saved.append((token, m.group(0)))
         return token
-    return PLACEHOLDER.sub(repl, s)
+    return PLACEHOLDER.sub(repl, s), saved
 
 def unprotect(s, saved):
     for token, value in saved:
