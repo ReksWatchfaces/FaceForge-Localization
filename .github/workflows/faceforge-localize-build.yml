@@ -86,7 +86,6 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
 
       - name: Cache OPUS-MT model weights
         uses: actions/cache@v4
@@ -110,9 +109,9 @@ jobs:
           test -s decoded/assets/locale-icons/bg.png
           test -s decoded/assets/locale-icons/eng.png
           test -s decoded/assets/locale-icons/esp.png
-          mkdir -p decoded/res/drawable-bg decoded/res/drawable-es decoded/res/drawable
-          cp localization/bg.png decoded/res/drawable-bg/faceforge_locale_launcher.png
-          cp localization/esp.png decoded/res/drawable-es/faceforge_locale_launcher.png
+          mkdir -p decoded/res/drawable-b+bg decoded/res/drawable-b+es decoded/res/drawable
+          cp localization/bg.png decoded/res/drawable-b+bg/faceforge_locale_launcher.png
+          cp localization/esp.png decoded/res/drawable-b+es/faceforge_locale_launcher.png
           cp localization/eng.png decoded/res/drawable/faceforge_locale_launcher.png
           python - <<'PY'
           from pathlib import Path
