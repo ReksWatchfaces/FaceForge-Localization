@@ -29,7 +29,7 @@ def issues(src,dst):
         out.append("russian_residue")
     if re.search(r'\b([\w]+)(?:\s+\1){2,}\b',dst,re.I): out.append("repeated_word")
     if collections.Counter(PH.findall(src))!=collections.Counter(PH.findall(dst)): out.append("placeholder_mismatch")
-    if len(src)>20 and len(dst)>max(120,len(src)*2.5): out.append("overlong")
+    if len(dst)>max(120,len(src)*2.5): out.append("overlong")
     if re.search(r'[ыэё]',dst,re.I): out.append("russian_letters")
     letters=sum(c.isalpha() for c in dst)
     latin=sum('LATIN' in __import__('unicodedata').name(c,'') for c in dst if c.isalpha())
