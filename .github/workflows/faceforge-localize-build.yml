@@ -187,23 +187,17 @@ jobs:
           from pathlib import Path
 
           review_path = Path("en-es-approved/faceforge-localization-review.csv")
-          bg_path = Path("bg-final-input/opus-mt-bg-final.csv")
           with review_path.open(encoding="utf-8-sig", newline="") as f:
               review = list(csv.DictReader(f))
-          with bg_path.open(encoding="utf-8-sig", newline="") as f:
-              bg_rows = list(csv.DictReader(f))
 
-          if len(review) != 4001 or len(bg_rows) != 4001:
-              raise SystemExit(f"Unexpected catalogue sizes: review={len(review)}, BG QA={len(bg_rows)}")
+          if len(review) != 4001:
+              raise SystemExit(f"Unexpected approved EN/ES catalogue size: {len(review)}")
           sources = [r.get("russian", "") for r in review]
-          bg_sources = [r.get("russian", "") for r in bg_rows]
-          if len(set(sources)) != 4001 or len(set(bg_sources)) != 4001 or set(sources) != set(bg_sources):
-              raise SystemExit("Russian source keys differ or contain duplicates across approved catalogues")
+          if len(set(sources)) != 4001 or any(not s.strip() for s in sources):
+              raise SystemExit("Russian source keys are empty, duplicated, or incomplete")
           for lang in ("english", "spanish"):
               if any(not (r.get(lang) or "").strip() for r in review):
                   raise SystemExit(f"Approved {lang} catalogue contains empty translations")
-          if any(not (r.get("bg") or "").strip() for r in bg_rows):
-              raise SystemExit("QA-final Bulgarian catalogue contains empty translations")
 
           # Independently verify that EN/ES in the review CSV exactly match
           # the locale data embedded in the previously successful APK.
@@ -234,7 +228,7 @@ jobs:
               json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
           )
           print("Restored and verified 4001 English + 4001 Spanish translations from successful APK.")
-          print("Bulgarian remains sourced exclusively from the QA-final CSV.")
+          print("Bulgarian will be generated from the approved English catalogue using OPUS-MT EN->BG.")
           PY
 
       - name: Translate Bulgarian from approved English with OPUS-MT EN to BG
