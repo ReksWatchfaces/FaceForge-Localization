@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
 import android.graphics.BitmapFactory;
 import android.widget.ImageView;
 import android.graphics.Canvas;
@@ -160,7 +161,7 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Gota";
             return "Drop";
         }
-        int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
+        int column = "bg".equals(lang) ? 1 : ("es".equals(lang) ? 2 : 0);
         Properties map = load();
         if (map == null) return source;
         String key = Base64.encodeToString(source.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.NO_PADDING);
@@ -221,6 +222,39 @@ public final class LocaleTranslator {
             root.addView(telegram,tp);
             telegram.setOnClickListener(v -> openTelegram(activity,"https://t.me/SamsungGalaxywatchBulgaria"));
         });
+    }
+
+    /** Rebinds the developer credit link when the About screen is composed. */
+    public static void installSheriffTelegramLink(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final View decor = activity.getWindow().getDecorView();
+        final Handler handler = new Handler(activity.getMainLooper());
+        final long deadline = android.os.SystemClock.uptimeMillis() + 60000L;
+        final Runnable[] scan = new Runnable[1];
+        scan[0] = () -> {
+            if (activity.isFinishing() || activity.isDestroyed()) return;
+            bindSheriffTelegramLink(decor, activity);
+            if (android.os.SystemClock.uptimeMillis() < deadline) handler.postDelayed(scan[0], 750L);
+        };
+        decor.post(scan[0]);
+    }
+
+    private static void bindSheriffTelegramLink(View view, Activity activity) {
+        if (view instanceof TextView) {
+            TextView text = (TextView) view;
+            CharSequence label = text.getText();
+            if (label != null && "Sheriff79".equalsIgnoreCase(label.toString().trim())
+                    && !"faceforge-sheriff-telegram-link".equals(text.getTag())) {
+                text.setTag("faceforge-sheriff-telegram-link");
+                text.setOnClickListener(v -> openTelegram(activity, "https://t.me/SamsungGalaxywatchBulgaria"));
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                bindSheriffTelegramLink(group.getChildAt(i), activity);
+            }
+        }
     }
 
     private static android.graphics.drawable.Drawable roundButton() {
