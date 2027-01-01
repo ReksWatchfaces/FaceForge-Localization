@@ -85,6 +85,54 @@ public final class LocaleTranslator {
         }
         // Correct additional English home-screen/editor labels reported from device screenshots.
         String normalized = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+
+        // Precise UI wording corrections requested for the BG/EN/ES release.
+        if (normalized.equals("копирование, перевод, изменение и перепаковка приложений запрещены. изменённая копия не работает.")
+                || normalized.equals("копирование, перевод, изменение и перепаковка приложения запрещены. измененная копия не работает.")
+                || normalized.equals("копирование, перевод, изменение и перепаковка приложения запрещены. изменённая копия не работает.")
+                || normalized.equals("copying, translating, modifying, and repackaging the application are prohibited. the modified copy does not work.")) {
+            if ("bg".equals(lang)) return "Копирането, преводът, промяната и преопаковането на приложението са забранени. Промененото копие не работи.";
+            if ("es".equals(lang)) return "Está prohibido copiar, traducir, modificar y volver a empaquetar la aplicación. La copia modificada no funciona.";
+            return "Copying, translating, modifying, and repackaging the application are prohibited. The modified copy does not work.";
+        }
+        if (normalized.equals("долу") || normalized.equals("вниз") || normalized.equals("внизу")) {
+            if ("bg".equals(lang)) return "Долу";
+            if ("es".equals(lang)) return "Abajo";
+            return "Bottom";
+        }
+        if (normalized.equals("стрелците") || normalized.equals("стрелцы") || normalized.equals("стрелци")) {
+            if ("bg".equals(lang)) return "Стрелките";
+            if ("es".equals(lang)) return "Flechas";
+            return "Arrows";
+        }
+        if (normalized.equals("секундичка") || normalized.equals("секундочка") || normalized.equals("секунда")) {
+            if ("bg".equals(lang)) return "Секунда";
+            if ("es".equals(lang)) return "Segundo";
+            return "Second";
+        }
+        if (normalized.equals("карты 16стилй)") || normalized.equals("карты (16 стилей)")
+                || normalized.equals("карты(16 стилей)") || normalized.equals("карты 16 стилей")) {
+            if ("bg".equals(lang)) return "Карти (16 стила)";
+            if ("es".equals(lang)) return "Tarjetas (16 estilos)";
+            return "Cards (16 styles)";
+        }
+        if (normalized.equals("помощник на печати") || normalized.equals("помощник печати")
+                || normalized.equals("помощник по циферблатам") || normalized.equals("помощник за печати")
+                || normalized.equals("stamp assistant") || normalized.equals("watchface assistant")
+                || normalized.equals("dial workshop") || normalized.equals("watch face workshop")) {
+            if ("bg".equals(lang)) return "Майсторска работилница за циферблати";
+            if ("es".equals(lang)) return "Taller de esferas";
+            return "Watch Face Workshop";
+        }
+        if (normalized.equals("създайте, превьрнете и поставете на часовник в докосване")
+                || normalized.equals("създайте, превърнете и поставете на часовник в докосване")
+                || normalized.equals("създайте, превърнете и поставете на часовника с едно докосване")
+                || normalized.equals("создайте, преобразуйте и установите на часы одним касанием")
+                || normalized.equals("create, convert and install on the watch with one touch")) {
+            if ("bg".equals(lang)) return "Създавайте, конвертирайте и поставете на часовника с едно докосване";
+            if ("es".equals(lang)) return "Crea, convierte e instala en el reloj con un solo toque";
+            return "Create, convert and install on the watch with one touch";
+        }
         if (normalized.equals("hourgalaxy") || normalized.equals("watchgalaxy")) {
             if ("bg".equals(lang)) return "WatchGalaxy";
             if ("es".equals(lang)) return "WatchGalaxy";
