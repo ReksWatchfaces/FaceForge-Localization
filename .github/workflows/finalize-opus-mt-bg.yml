@@ -1,4 +1,5 @@
 name: Batch repair and QA for Bulgarian OPUS-MT translation
+# Re-run after correcting the Bulgarian QA false positive.
 on:
   workflow_dispatch:
   push:
