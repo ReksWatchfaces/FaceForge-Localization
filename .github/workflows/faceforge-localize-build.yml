@@ -1,4 +1,4 @@
-name: FaceForge GZ clean EN-ES + Instructions
+name: FaceForge GZ BG-EN-ES + Instructions
 
 on:
   workflow_dispatch:
@@ -53,18 +53,21 @@ jobs:
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
 
-      - name: Install shared EN-ES icon artwork for launcher and Telegram button
+      - name: Install shared BG-EN-ES icon artwork for launcher and Telegram button
         run: |
           set -euxo pipefail
           test -s localization/eng.png
           test -s localization/esp.png
           mkdir -p decoded/assets/locale-icons
           mkdir -p decoded/res/drawable-nodpi
+          mkdir -p decoded/res/drawable-bg-nodpi
           mkdir -p decoded/res/drawable-es-nodpi
           install -D localization/eng.png decoded/assets/locale-icons/eng.png
           install -D localization/esp.png decoded/assets/locale-icons/esp.png
           # The exact same artwork is used by the floating Telegram button and launcher.
           install -D localization/eng.png decoded/res/drawable-nodpi/faceforge_launcher.png
+          # No separate Bulgarian artwork was uploaded: use the existing shared EN image for BG.
+          install -D localization/eng.png decoded/res/drawable-bg-nodpi/faceforge_launcher.png
           install -D localization/esp.png decoded/res/drawable-es-nodpi/faceforge_launcher.png
           python - <<'PY'
           from pathlib import Path
@@ -81,6 +84,7 @@ jobs:
           test -s decoded/assets/locale-icons/eng.png
           test -s decoded/assets/locale-icons/esp.png
           test -s decoded/res/drawable-nodpi/faceforge_launcher.png
+          test -s decoded/res/drawable-bg-nodpi/faceforge_launcher.png
           test -s decoded/res/drawable-es-nodpi/faceforge_launcher.png
 
       - name: Restore translation cache
@@ -163,8 +167,8 @@ jobs:
             --ks-key-alias faceforge-localization \
             --ks-pass "pass:$KEYSTORE_PASS" \
             --key-pass "pass:$KEYSTORE_PASS" \
-            --out FaceForge-2.29-EN-ES.apk FaceForge-2.29-aligned.apk
-          apksigner verify --verbose --print-certs FaceForge-2.29-EN-ES.apk
+            --out FaceForge-2.29-BG-EN-ES.apk FaceForge-2.29-aligned.apk
+          apksigner verify --verbose --print-certs FaceForge-2.29-BG-EN-ES.apk
           aapt dump badging FaceForge-2.29-EN-ES.apk | head -20
 
       - name: Upload signed APK and translation review

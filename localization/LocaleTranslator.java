@@ -49,6 +49,7 @@ public final class LocaleTranslator {
         String system = Locale.getDefault().getLanguage();
         // Supported Android system locales always take priority, so changing
         // the phone language immediately changes both app and floating-button art.
+        if ("bg".equals(system)) return "bg";
         if ("es".equals(system)) return "es";
         if ("en".equals(system)) return "en";
         String saved = selectedLanguage;
@@ -57,7 +58,7 @@ public final class LocaleTranslator {
             saved = context.getSharedPreferences("faceforge_localization", Context.MODE_PRIVATE)
                 .getString("selected_language", null);
         }
-        return "es".equals(saved) ? "es" : "en";
+        return "bg".equals(saved) ? "bg" : ("es".equals(saved) ? "es" : "en");
     }
 
     public static String translate(String source) {
@@ -169,14 +170,14 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Gota";
             return "Drop";
         }
-        int column = "es".equals(lang) ? 1 : 0;
+        int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
         Properties map = load();
         if (map == null) return source;
         String key = Base64.encodeToString(source.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.NO_PADDING);
         String packed = map.getProperty(key);
         if (packed == null) return source;
         String[] values = packed.split(",", -1);
-        if (values.length != 2 || values[column].isEmpty()) return source;
+        if (values.length != 3 || values[column].isEmpty()) return source;
         try {
             return new String(Base64.decode(values[column], Base64.NO_WRAP), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException ex) {
@@ -205,8 +206,8 @@ public final class LocaleTranslator {
             lp.topMargin=(int)(76*d); lp.rightMargin=(int)(12*d);
             root.addView(language,lp);
             language.setOnClickListener(v -> {
-                String[] labels={"🇬🇧  English","🇪🇸  Español"};
-                String[] codes={"en","es"};
+                String[] labels={"🇧🇬  Български","🇬🇧  English","🇪🇸  Español"};
+                String[] codes={"bg","en","es"};
                 new AlertDialog.Builder(activity).setTitle("Language")
                     .setItems(labels,(dialog,which)->{
                         selectedLanguage=codes[which];
