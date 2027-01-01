@@ -134,11 +134,14 @@ jobs:
                   original = path.read_text(encoding="utf-8")
               except (UnicodeDecodeError, OSError):
                   continue
-              updated, count = re.subn(r"(?<![A-Za-z0-9])Sheriff79(?![A-Za-z0-9])", "Georgi Zahariev", original)
+              # Replace the complete legacy author token, including the ru_ prefix.
+              updated, count = re.subn(r"(?i)ru_Sheriff79", "Georgi Zahariev", original)
+              updated2, count2 = re.subn(r"(?i)(?<![A-Za-z0-9_])Sheriff79(?![A-Za-z0-9])", "Georgi Zahariev", updated)
+              count += count2
               if count:
-                  path.write_text(updated, encoding="utf-8")
+                  path.write_text(updated2, encoding="utf-8")
                   author_changed += count
-          print(f"Replaced {author_changed} Sheriff79 author labels with Georgi Zahariev.")
+          print(f"Replaced {author_changed} complete Sheriff79 author labels (including ru_Sheriff79) with Georgi Zahariev.")
           PY
 
       - name: Verify corrected entries in the existing locale catalogue
