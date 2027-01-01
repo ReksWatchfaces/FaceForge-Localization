@@ -12,6 +12,12 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest complete build for this branch; intermediate commits
+# must not publish partial localization APKs.
+concurrency:
+  group: faceforge-localize-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
 
