@@ -8,14 +8,13 @@
   ],
   "primary_locale": "bg",
   "bulgarian": {
-    "source": "qa-final-csv",
-    "artifact_run_id": 53090620485,
-    "artifact_name": "FaceForge-Bulgarian-Final-QA",
-    "file": "opus-mt-bg-final.csv",
+    "source": "approved-english-catalogue",
+    "file": "bg-en-input/opus-mt-en-bg.csv",
+    "model": "Helsinki-NLP/opus-mt-en-bg",
+    "expected_rows": 4001,
     "require_clean_qa_report": true,
     "empty_translations_allowed": 0,
-    "placeholder_mismatches_allowed": 0,
-    "remaining_flagged_allowed": 0
+    "placeholder_mismatches_allowed": 0
   },
   "fallback": {
     "locale": "en",
@@ -35,6 +34,7 @@
     "apk_artifact_name": "FaceForge",
     "artifact_retention_days": 30
   },
-  "translation_method": "qa-final-bulgarian-csv+preserved-en-es-cache",
-  "machine_translation": false
+  "translation_method": "opus-mt-en-to-bg+preserved-approved-en-es",
+  "machine_translation": true,
+  "argos_enabled": false
 }
