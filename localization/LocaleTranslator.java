@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.Intent;
+import android.net.Uri;
+import android.graphics.BitmapFactory;
+import android.widget.ImageView;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -30,6 +34,7 @@ import java.util.Properties;
 public final class LocaleTranslator {
     private static volatile Context appContext;
     private static volatile Properties translations;
+    private static volatile String selectedLanguage;
     private static final int NAVY = Color.rgb(9, 29, 53);
     private static final int PANEL = Color.rgb(8, 14, 22);
     private static final int BLUE = Color.rgb(0, 105, 220);
@@ -160,6 +165,70 @@ public final class LocaleTranslator {
             return new String(Base64.decode(values[column], Base64.NO_WRAP), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException ex) {
             return source;
+        }
+    }
+
+
+    /** Adds language selection and Telegram floating action controls to the main activity. */
+    public static void installControls(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        View decor = activity.getWindow().getDecorView();
+        decor.post(() -> {
+            if (!(decor instanceof ViewGroup)) return;
+            ViewGroup root = (ViewGroup) decor;
+            if (root.findViewWithTag("faceforge-language-control") != null) return;
+            float d = activity.getResources().getDisplayMetrics().density;
+            TextView language = new TextView(activity);
+            language.setTag("faceforge-language-control");
+            language.setText("🌐");
+            language.setTextSize(22);
+            language.setGravity(Gravity.CENTER);
+            language.setTextColor(Color.WHITE);
+            language.setBackground(roundButton());
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int)(48*d),(int)(48*d),Gravity.TOP|Gravity.END);
+            lp.topMargin=(int)(76*d); lp.rightMargin=(int)(12*d);
+            root.addView(language,lp);
+            language.setOnClickListener(v -> {
+                String[] labels={"Български","English","Español"};
+                String[] codes={"bg","en","es"};
+                new AlertDialog.Builder(activity).setTitle("Language")
+                    .setItems(labels,(dialog,which)->{
+                        selectedLanguage=codes[which];
+                        activity.getSharedPreferences("faceforge_localization",Context.MODE_PRIVATE).edit().putString("selected_language",codes[which]).apply();
+                        translations=null;
+                        activity.recreate();
+                    }).show();
+            });
+            ImageView telegram = new ImageView(activity);
+            telegram.setTag("faceforge-telegram-floating");
+            try {
+                String icon = "bg".equals(language()) ? "bg.png" : ("es".equals(language()) ? "esp.png" : "eng.png");
+                InputStream in=activity.getAssets().open("locale-icons/"+icon);
+                telegram.setImageBitmap(BitmapFactory.decodeStream(in)); in.close();
+            } catch(Exception ignored) { telegram.setImageResource(android.R.drawable.sym_action_chat); }
+            telegram.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            telegram.setBackground(roundButton());
+            telegram.setClipToOutline(true);
+            FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams((int)(54*d),(int)(54*d),Gravity.BOTTOM|Gravity.END);
+            tp.bottomMargin=(int)(28*d); tp.rightMargin=(int)(14*d);
+            root.addView(telegram,tp);
+            telegram.setOnClickListener(v -> openTelegram(activity,"https://t.me/SamsungGalaxywatchBulgaria"));
+        });
+    }
+
+    private static android.graphics.drawable.Drawable roundButton() {
+        GradientDrawable bg=new GradientDrawable();
+        bg.setColor(Color.rgb(8,35,65)); bg.setCornerRadius(1000);
+        bg.setStroke(2,Color.WHITE); return bg;
+    }
+
+    private static void openTelegram(Context context,String url) {
+        try {
+            Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
+            i.setPackage("org.telegram.messenger.web");
+            context.startActivity(i);
+        } catch(Exception missing) {
+            try { context.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); } catch(Exception ignored) {}
         }
     }
 
