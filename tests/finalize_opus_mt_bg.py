@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Second-pass full-string Bulgarian repair; placeholders are protected and QA is explicit."""
+"""Second-pass full-string Bulgarian repair; placeholders are protected and QA is explicit.
+Triggered for the complete 4,001-string FaceForge candidate; preserve the agreed strict QA criteria."""
 import argparse,csv,json,re,time,collections
 from pathlib import Path
 import torch
