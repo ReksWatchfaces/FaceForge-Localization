@@ -24,7 +24,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Download last fully translated build (run 86)
+      - name: Download latest OPUS-translated build (run 163)
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -65,7 +65,7 @@ jobs:
           java -jar apktool.jar d -f base-build/FaceForge-2.29-BG-EN-ES.apk -o decoded
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
-          unzip -l base-build/FaceForge.apk | grep -q 'classes4.dex'
+          unzip -l base-build/FaceForge-2.29-BG-EN-ES.apk | grep -q 'classes4.dex'
 
       - name: Set launcher display name to FaceForge GZ
         run: |
