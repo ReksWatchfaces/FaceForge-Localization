@@ -3,8 +3,9 @@ import argparse, base64, csv, json, os, pathlib, re, time
 import torch
 from transformers import MarianMTModel, MarianTokenizer
 
-LANGS = ("en", "es")
+LANGS = ("bg", "en", "es")
 MODELS = {
+    "ru-bg": "Helsinki-NLP/opus-mt-ru-bg",
     "ru-en": "Helsinki-NLP/opus-mt-ru-en",
     "en-es": "Helsinki-NLP/opus-mt-en-es",
 }
@@ -119,8 +120,8 @@ def opus_translate_texts(texts, pair):
     return [" ".join(value for _, value in sorted(parts)).strip() for parts in translated_chunks]
 
 def translate_all(strings, target, on_batch=None):
-    """Translate Russian UI strings to English or Spanish."""
-    if target not in ("en", "es"):
+    """Translate Russian UI strings directly to Bulgarian, English or Spanish."""
+    if target not in ("bg", "en", "es"):
         raise ValueError(f"Unsupported target language: {target}")
     result = {}
     pending = list(enumerate(strings))
@@ -133,8 +134,11 @@ def translate_all(strings, target, on_batch=None):
             safe, tokens = protect(source)
             safe_texts.append(safe)
             saved_tokens.append(tokens)
-        english = opus_translate_texts(safe_texts, "ru-en")
-        translated = english if target == "en" else opus_translate_texts(english, "en-es")
+        if target == "bg":
+            translated = opus_translate_texts(safe_texts, "ru-bg")
+        else:
+            english = opus_translate_texts(safe_texts, "ru-en")
+            translated = english if target == "en" else opus_translate_texts(english, "en-es")
         for (idx, _), value, tokens in zip(batch, translated, saved_tokens):
             result[idx] = unprotect(value, tokens)
         if on_batch:
@@ -180,6 +184,10 @@ def main():
     # A small number of Russian UI labels are emitted by Compose support code.
     for p in root.glob("smali*/androidx/compose/ui/spatial/RectList.smali"):
         targets.append(p)
+    # The complete 120-topic Help/Instructions catalogue is compiled into this
+    # synthetic callback outside the FaceForge package; include it explicitly.
+    for p in root.glob("smali*/com/google/a/a/a/a/A$ExternalSyntheticLambda0.smali"):
+        targets.append(p)
     targets = sorted(set(targets))
     occurrences = []
     unique = set()
@@ -219,16 +227,22 @@ def main():
         cache = {}
     if not isinstance(cache, dict):
         cache = {}
-    # English was previously populated by an unreliable/partially stale cache.
-    # Invalidate EN exactly once; preserve the already-working Spanish catalogue.
-    EN_ENGINE = "opus-mt-ru-en-v6-clean"
-    if cache.get("_engine_en") != EN_ENGINE:
-        print("Invalidating stale English translation cache; rebuilding RU -> EN.", flush=True)
-        cache["en"] = {}
-        cache["_engine_en"] = EN_ENGINE
-        temporary_cache = cache_path.with_suffix(".tmp")
-        temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-        temporary_cache.replace(cache_path)
+    # Version each target-language cache independently. Bulgarian is generated
+    # directly from Russian; English and Spanish retain their established pipeline.
+    ENGINE_VERSIONS = {
+        "bg": "opus-mt-ru-bg-v1",
+        "en": "opus-mt-ru-en-v6-clean",
+        "es": "opus-mt-ru-en-es-v1",
+    }
+    for lang, engine in ENGINE_VERSIONS.items():
+        cache_key = "_engine_" + lang
+        if cache.get(cache_key) != engine:
+            print(f"Invalidating stale {lang.upper()} translation cache; rebuilding.", flush=True)
+            cache[lang] = {}
+            cache[cache_key] = engine
+            temporary_cache = cache_path.with_suffix(".tmp")
+            temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+            temporary_cache.replace(cache_path)
 
     translations = {}
     for lang in LANGS:
@@ -242,14 +256,14 @@ def main():
                 # never discards hours of already translated strings.
                 known.update({missing[i]: value for i, value in batch_values.items()})
                 cache[lang] = known
-                cache["_engine_en"] = EN_ENGINE
+                cache["_engine_" + lang] = ENGINE_VERSIONS[lang]
                 temporary_cache = cache_path.with_suffix(".tmp")
                 temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
                 temporary_cache.replace(cache_path)
             new_values = translate_all(missing, lang, on_batch=save_completed_batch)
             known.update({source: new_values[i] for i, source in enumerate(missing)})
             cache[lang] = known
-            cache["_engine_en"] = EN_ENGINE
+            cache["_engine_" + lang] = ENGINE_VERSIONS[lang]
             cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         else:
             print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
@@ -335,9 +349,9 @@ def main():
     with (root.parent / "faceforge-localization-review.csv").open("w", encoding="utf-8-sig", newline="") as f:
         import csv
         w = csv.writer(f)
-        w.writerow(["russian","english","spanish"])
+        w.writerow(["russian", "bulgarian", "english", "spanish"])
         for i, source in enumerate(strings):
-            w.writerow([source, translations["en"][i], translations["es"][i]])
+            w.writerow([source, translations["bg"][i], translations["en"][i], translations["es"][i]])
 
 if __name__ == "__main__":
     main()
