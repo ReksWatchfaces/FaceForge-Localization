@@ -123,8 +123,14 @@ def translate_all(strings, target, on_batch=None):
     """Only OPUS-MT. RU->EN, then EN->BG or EN->ES; cached per source string."""
     result = {}
     pending = []
+    # Bulgarian spelling is identical for this common UI label; OPUS-MT
+    # sometimes returns an empty sequence for this one-word source.
+    manual = {"График": "График"} if target == "bg" else {}
     for idx, source in enumerate(strings):
-        pending.append((idx, source))
+        if source in manual:
+            result[idx] = manual[source]
+        else:
+            pending.append((idx, source))
     batch_count = (len(pending) + INFERENCE_BATCH_SIZE - 1) // INFERENCE_BATCH_SIZE
     translation_started = time.monotonic()
     for batch_no, offset in enumerate(range(0, len(pending), INFERENCE_BATCH_SIZE), 1):
