@@ -294,10 +294,19 @@ public final class LocaleTranslator {
     }
 
     private static void openTelegram(Context context,String url) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-        intent.addCategory(Intent.CATEGORY_BROWSABLE);
-        if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
+        Uri uri = Uri.parse("https://t.me/SamsungGalaxywatchBulgaria");
+        Intent telegram = new Intent(Intent.ACTION_VIEW, uri);
+        telegram.addCategory(Intent.CATEGORY_BROWSABLE);
+        telegram.setPackage("org.telegram.messenger.web");
+        if (!(context instanceof Activity)) telegram.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(telegram);
+        } catch (Exception telegramWebUnavailable) {
+            Intent fallback = new Intent(Intent.ACTION_VIEW, uri);
+            fallback.addCategory(Intent.CATEGORY_BROWSABLE);
+            if (!(context instanceof Activity)) fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(fallback);
+        }
     }
 
     /** Adds a non-interactive flag-pattern frame around the full app window. */
