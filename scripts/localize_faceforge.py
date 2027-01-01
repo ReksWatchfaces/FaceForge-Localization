@@ -93,12 +93,21 @@ def opus_translate_texts(texts, pair):
     # Keep chunks from similarly sized inputs together. This avoids wasting CPU
     # time padding every batch to its longest, unrelated string.
     chunks = []
+    translated_chunks = [[] for _ in texts]
     for owner, source in enumerate(texts):
+        # OPUS may emit an empty hypothesis for symbol-only UI strings
+        # (for example punctuation, separators or standalone glyphs).
+        # These are language-neutral and should be preserved verbatim.
+        if not source or not source.strip():
+            translated_chunks[owner].append((0, "[TRANSLATION REQUIRED]"))
+            continue
         for part_index, part in enumerate(split_long_text(source, tokenizer)):
+            if not re.search(r"[A-Za-zА-Яа-яЁё0-9]", part):
+                translated_chunks[owner].append((part_index, part))
+                continue
             token_count = len(tokenizer.encode(part, add_special_tokens=True))
             chunks.append((token_count, owner, part_index, part))
     chunks.sort(key=lambda item: item[0])
-    translated_chunks = [[] for _ in texts]
     device = "cuda" if torch.cuda.is_available() else "cpu"
     total_batches = (len(chunks) + INFERENCE_BATCH_SIZE - 1) // INFERENCE_BATCH_SIZE
     started = time.monotonic()
