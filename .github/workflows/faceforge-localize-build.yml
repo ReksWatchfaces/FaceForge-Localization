@@ -163,6 +163,28 @@ jobs:
           path: faceforge-translations-cache.json
           key: faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
 
+      - name: Diagnose localized Android string resources
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for lang in ("bg", "es"):
+              p = Path(f"decoded/res/values-{lang}/strings.xml")
+              lines = p.read_text(encoding="utf-8").splitlines()
+              print(f"--- {p}: lines 100-115 ---")
+              for number in range(100, min(116, len(lines) + 1)):
+                  print(f"{number}: {lines[number-1]!r}")
+              try:
+                  root = ET.fromstring(p.read_text(encoding="utf-8"))
+                  if root.text and root.text.strip():
+                      print(f"ROOT TEXT at line 1: {root.text!r}")
+                  for child in root:
+                      if child.tail and child.tail.strip():
+                          print(f"STRAY TEXT after {child.tag} at line {child.sourceline if hasattr(child, 'sourceline') else '?'}: {child.tail!r}")
+              except ET.ParseError as exc:
+                  print(f"XML PARSE ERROR: {exc}")
+          PY
+
       - name: Compile runtime locale helper
         run: |
           mkdir -p helper-classes helper-dex
