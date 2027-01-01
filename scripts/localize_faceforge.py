@@ -217,9 +217,20 @@ def translate_all(strings, target, on_batch=None):
                     translated[retry_index] = retry_text
                     print(f"OPUS-MT {target}: recovered empty result for item {offset + retry_index + 1}", flush=True)
                 else:
-                    raise RuntimeError(
-                        f"OPUS-MT {target}: empty translation after individual retry "
-                        f"for item {offset + retry_index + 1}"
+                    # Do not abort the entire localization build because one
+                    # isolated source string produces an empty OPUS hypothesis.
+                    # Preserve the source text as an explicit fallback and log
+                    # it for the review CSV/manual correction. This is safer
+                    # than silently writing an empty UI string.
+                    fallback_text = source_text.strip()
+                    if not fallback_text:
+                        fallback_text = "[TRANSLATION REQUIRED]"
+                    translated[retry_index] = fallback_text
+                    print(
+                        f"WARNING: OPUS-MT {target}: empty output after retry for item "
+                        f"{offset + retry_index + 1}; preserving source as fallback: "
+                        f"{fallback_text[:180]!r}",
+                        flush=True,
                     )
         for (idx, _), value, tokens in zip(batch, translated, saved_tokens):
             result[idx] = unprotect(value, tokens)
