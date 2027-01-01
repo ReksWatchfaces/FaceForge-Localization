@@ -14,6 +14,7 @@ permissions:
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
+  HF_HOME: ${{ github.workspace }}/.cache/huggingface
 
 jobs:
   build:
@@ -129,21 +130,26 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Restore OPUS-MT model cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/huggingface/hub
+          key: opus-mt-models-v1-${{ hashFiles('scripts/localize_faceforge.py') }}
+          restore-keys: |
+            opus-mt-models-v1-
+
       - name: Install OPUS-MT translation runtime
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "torch==2.5.1" "transformers==4.44.2" sentencepiece sacremoses
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.5.1"
+          python -m pip install "transformers==4.44.2" sentencepiece sacremoses
+          python -m py_compile scripts/localize_faceforge.py
           python - <<'PY'
-          from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
-          models = [
-              "Helsinki-NLP/opus-mt-ru-en",
-              "Helsinki-NLP/opus-mt-en-bg",
-              "Helsinki-NLP/opus-mt-en-es",
-          ]
-          for model_id in models:
-              print("Checking OPUS model:", model_id, flush=True)
-              AutoTokenizer.from_pretrained(model_id)
-              AutoModelForSeq2SeqLM.from_pretrained(model_id)
+          import torch
+          import transformers
+          import sentencepiece
+          print("OPUS-MT runtime ready; torch:", torch.__version__, flush=True)
+          print("Transformers:", transformers.__version__, flush=True)
           PY
 
       - name: Translate UI and patch locale-aware lookups
