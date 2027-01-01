@@ -20,6 +20,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Base64;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -185,7 +187,7 @@ public final class LocaleTranslator {
     }
 
 
-    /** Adds language selection and Telegram floating action controls to the main activity. */
+    /** Adds language selection and a draggable Telegram floating action control. */
     public static void installControls(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         View decor = activity.getWindow().getDecorView();
@@ -215,21 +217,73 @@ public final class LocaleTranslator {
                         activity.recreate();
                     }).show();
             });
+
             ImageView telegram = new ImageView(activity);
             telegram.setTag("faceforge-telegram-floating");
             try {
                 String phoneLanguage = Locale.getDefault().getLanguage();
                 String icon = "bg".equals(phoneLanguage) ? "bg.png" : ("es".equals(phoneLanguage) ? "esp.png" : "eng.png");
                 InputStream in=activity.getAssets().open("locale-icons/"+icon);
-                telegram.setImageBitmap(BitmapFactory.decodeStream(in)); in.close();
+                try { telegram.setImageBitmap(BitmapFactory.decodeStream(in)); } finally { in.close(); }
             } catch(Exception ignored) { telegram.setImageResource(android.R.drawable.sym_action_chat); }
             telegram.setScaleType(ImageView.ScaleType.CENTER_CROP);
             telegram.setBackground(roundButton());
             telegram.setClipToOutline(true);
-            FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams((int)(54*d),(int)(54*d),Gravity.BOTTOM|Gravity.END);
-            tp.bottomMargin=(int)(28*d); tp.rightMargin=(int)(14*d);
+
+            final int buttonSize = (int)(54*d);
+            final int margin = (int)(14*d);
+            final android.content.SharedPreferences positionPrefs =
+                activity.getSharedPreferences("faceforge_telegram_button", Context.MODE_PRIVATE);
+            FrameLayout.LayoutParams tp = new FrameLayout.LayoutParams(buttonSize,buttonSize,Gravity.TOP|Gravity.START);
+            int maxX = Math.max(0, root.getWidth() - buttonSize);
+            int maxY = Math.max(0, root.getHeight() - buttonSize);
+            int savedX = positionPrefs.getInt("x", -1);
+            int savedY = positionPrefs.getInt("y", -1);
+            tp.leftMargin = savedX >= 0 ? Math.min(savedX,maxX) : Math.max(0,root.getWidth()-buttonSize-margin);
+            tp.topMargin = savedY >= 0 ? Math.min(savedY,maxY) : Math.max(0,root.getHeight()-buttonSize-(int)(28*d));
             root.addView(telegram,tp);
+
             telegram.setOnClickListener(v -> openTelegram(activity,"https://t.me/SamsungGalaxywatchBulgaria"));
+            final float touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
+            telegram.setOnTouchListener(new View.OnTouchListener() {
+                private float downRawX, downRawY;
+                private int startLeft, startTop;
+                private boolean dragging;
+                @Override public boolean onTouch(View view, MotionEvent event) {
+                    FrameLayout.LayoutParams params = (FrameLayout.LayoutParams)view.getLayoutParams();
+                    switch (event.getActionMasked()) {
+                        case MotionEvent.ACTION_DOWN:
+                            downRawX = event.getRawX();
+                            downRawY = event.getRawY();
+                            startLeft = params.leftMargin;
+                            startTop = params.topMargin;
+                            dragging = false;
+                            return true;
+                        case MotionEvent.ACTION_MOVE:
+                            float dx = event.getRawX() - downRawX;
+                            float dy = event.getRawY() - downRawY;
+                            if (!dragging && (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop)) dragging = true;
+                            if (dragging) {
+                                int maxLeft = Math.max(0,root.getWidth()-view.getWidth());
+                                int maxTop = Math.max(0,root.getHeight()-view.getHeight());
+                                params.leftMargin = Math.max(0,Math.min(maxLeft,startLeft+(int)dx));
+                                params.topMargin = Math.max(0,Math.min(maxTop,startTop+(int)dy));
+                                root.updateViewLayout(view,params);
+                            }
+                            return true;
+                        case MotionEvent.ACTION_UP:
+                            if (dragging) {
+                                positionPrefs.edit().putInt("x",params.leftMargin).putInt("y",params.topMargin).apply();
+                            } else {
+                                view.performClick();
+                            }
+                            return true;
+                        case MotionEvent.ACTION_CANCEL:
+                            return true;
+                    }
+                    return true;
+                }
+            });
         });
     }
 
@@ -240,13 +294,10 @@ public final class LocaleTranslator {
     }
 
     private static void openTelegram(Context context,String url) {
-        try {
-            Intent i=new Intent(Intent.ACTION_VIEW,Uri.parse(url));
-            i.setPackage("org.telegram.messenger.web");
-            context.startActivity(i);
-        } catch(Exception missing) {
-            try { context.startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url))); } catch(Exception ignored) {}
-        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        intent.addCategory(Intent.CATEGORY_BROWSABLE);
+        if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        context.startActivity(intent);
     }
 
     /** Adds a non-interactive flag-pattern frame around the full app window. */
