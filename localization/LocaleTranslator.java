@@ -111,10 +111,17 @@ public final class LocaleTranslator {
             return "Watch Face Workshop";
         }
         if (normalized.equals("создание, конвертирование и ввод часов в одно касание")
-                || normalized.equals("создание, конвертирование и установка циферблатов в одно касание")) {
+                || normalized.equals("создание, конвертирование и установка циферблатов в одно касание")
+                || normalized.equals("създайте, превьрнете и поставете на часовника в докосване")
+                || normalized.equals("създайте, превърнете и поставете на часовника с едно докосване")
+                || normalized.equals("създаване, конвертиране и въвеждане на часовника с едно докосване")
+                || normalized.equals("създаване, конвертиране и инсталиране на циферблати с едно докосване")
+                || normalized.equals("create, convert and install watch faces with one touch")
+                || normalized.equals("create, convert and install watch faces with one tap")
+                || normalized.equals("crea, convierte e instala esferas con un solo toque")) {
             if ("bg".equals(lang)) return "Създаване, конвертиране и инсталиране на циферблати с едно докосване";
-            if ("es".equals(lang)) return "Crea, convierte e instala esferas con un solo toque";
-            return "Create, convert and install watch faces with one touch";
+            if ("es".equals(lang)) return "Crear, convertir e instalar esferas con un solo toque";
+            return "Create, convert and install watch faces with one tap";
         }
         if (normalized.equals("часы galaxy watch ultra") || normalized.equals("часовник galaxy watch ultra")) {
             if ("bg".equals(lang)) return "Циферблат за Galaxy Watch Ultra";
