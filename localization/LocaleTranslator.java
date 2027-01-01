@@ -187,8 +187,8 @@ public final class LocaleTranslator {
             float d = activity.getResources().getDisplayMetrics().density;
             TextView language = new TextView(activity);
             language.setTag("faceforge-language-control");
-            language.setText("🌐");
-            language.setTextSize(22);
+            language.setText("bg".equals(language()) ? "🇧🇬" : ("es".equals(language()) ? "🇪🇸" : "🇬🇧"));
+            language.setTextSize(25);
             language.setGravity(Gravity.CENTER);
             language.setTextColor(Color.WHITE);
             language.setBackground(roundButton());
@@ -196,7 +196,7 @@ public final class LocaleTranslator {
             lp.topMargin=(int)(76*d); lp.rightMargin=(int)(12*d);
             root.addView(language,lp);
             language.setOnClickListener(v -> {
-                String[] labels={"Български","English","Español"};
+                String[] labels={"🇧🇬  Български","🇬🇧  English","🇪🇸  Español"};
                 String[] codes={"bg","en","es"};
                 new AlertDialog.Builder(activity).setTitle("Language")
                     .setItems(labels,(dialog,which)->{
