@@ -1,0 +1,140 @@
+name: Patch existing FaceForge Build 238 (no retranslating)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/patch-existing-build238.yml'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: faceforge-patch-build238
+  cancel-in-progress: true
+
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+
+jobs:
+  patch-existing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout correction scripts
+        uses: actions/checkout@v4
+
+      - name: Download the already translated Build 238 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: FaceForge-2.29-BG-EN-ES
+          run-id: 53180693651
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: source
+
+      - name: Verify the existing APK
+        run: |
+          set -euxo pipefail
+          test -s source/FaceForge-2.29-BG-EN-ES.apk
+          unzip -t source/FaceForge-2.29-BG-EN-ES.apk
+          sha256sum source/FaceForge-2.29-BG-EN-ES.apk | tee source-apk-sha256.txt
+
+      - name: Set up Java and Android build tools
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK tools
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"
+          test -n "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Decode the existing translated APK
+        run: |
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar d -f source/FaceForge-2.29-BG-EN-ES.apk -o decoded
+          test -f decoded/AndroidManifest.xml
+          test -s decoded/assets/faceforge-localization.properties
+
+      - name: Apply reviewed corrections without running machine translation
+        run: |
+          python scripts/apply_approved_corrections.py decoded
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          root = Path("decoded")
+          pattern = re.compile(r'(?i)(?:https?://)?(?:www\\.)?4pda\\.[A-Za-z0-9.-]+(?:/[^\\s"\\\\]*)?')
+          changed = 0
+          for path in root.rglob("*"):
+              if not path.is_file() or path.suffix.lower() not in {".smali", ".xml", ".json", ".txt", ".html", ".properties"}:
+                  continue
+              try:
+                  original = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              updated, count = pattern.subn("https://t.me/SamsungGalaxywatchBulgaria", original)
+              if count:
+                  path.write_text(updated, encoding="utf-8")
+                  changed += count
+          print(f"Redirected {changed} legacy 4PDA URL(s); floating button code was not edited.")
+          PY
+
+      - name: Verify corrected entries in the existing locale catalogue
+        run: |
+          python - <<'PY'
+          import base64, csv
+          from pathlib import Path
+          asset = Path("decoded/assets/faceforge-localization.properties")
+          expected = {}
+          with open("localization/approved-corrections.csv", encoding="utf-8-sig", newline="") as f:
+              for row in csv.DictReader(f):
+                  expected[row["russian"].strip()] = [row["bulgarian"], row["english"], row["spanish"]]
+          found = {}
+          for line in asset.read_text(encoding="ascii").splitlines():
+              if "=" not in line: continue
+              key, raw = line.split("=", 1)
+              source = base64.b64decode(key + "="*((4-len(key)%4)%4)).decode().strip()
+              if source in expected:
+                  vals = [base64.b64decode(v + "="*((4-len(v)%4)%4)).decode() for v in raw.split(",")]
+                  found[source] = vals
+          if found != expected:
+              raise SystemExit(f"Locale overlay verification failed: {len(found)}/{len(expected)}")
+          print(f"Verified {len(found)} reviewed BG/EN/ES corrections.")
+          PY
+
+      - name: Rebuild the existing APK without translating again
+        run: |
+          java -jar apktool.jar b decoded -o FaceForge-2.29-unsigned.apk --use-aapt2
+          unzip -t FaceForge-2.29-unsigned.apk
+
+      - name: Align and sign patched APK
+        run: |
+          KEYSTORE_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v -keystore faceforge-patch.jks \
+            -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" \
+            -alias faceforge-patch -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=FaceForge Localization Patch, O=ReksWatchfaces, C=BG"
+          zipalign -f -p 4 FaceForge-2.29-unsigned.apk FaceForge-2.29-aligned.apk
+          apksigner sign --ks faceforge-patch.jks --ks-key-alias faceforge-patch \
+            --ks-pass "pass:$KEYSTORE_PASS" --key-pass "pass:$KEYSTORE_PASS" \
+            --out FaceForge-2.29-BG-EN-ES-patched.apk FaceForge-2.29-aligned.apk
+          apksigner verify --verbose --print-certs FaceForge-2.29-BG-EN-ES-patched.apk
+          aapt dump badging FaceForge-2.29-BG-EN-ES-patched.apk | head -20
+
+      - name: Upload patched APK and audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-2.29-BG-EN-ES-patched-from-build238
+          path: |
+            FaceForge-2.29-BG-EN-ES-patched.apk
+            localization/approved-corrections.csv
+            source-apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 30
