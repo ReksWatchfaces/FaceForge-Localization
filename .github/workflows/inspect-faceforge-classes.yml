@@ -1,0 +1,72 @@
+name: Inspect FaceForge classes archive
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'classes FaceForge.zip'
+      - '.github/workflows/inspect-faceforge-classes.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inventory uploaded archive
+        run: |
+          set -euxo pipefail
+          test -s "classes FaceForge.zip"
+          unzip -t "classes FaceForge.zip"
+          mkdir -p classes-upload
+          unzip -q "classes FaceForge.zip" -d classes-upload
+          find classes-upload -type f | sort > classes-file-list.txt
+          echo "File count: $(wc -l < classes-file-list.txt)"
+          echo "Extension counts:"
+          find classes-upload -type f | sed 's/.*\.//' | sort | uniq -c | sort -nr
+          echo "Largest files:"
+          find classes-upload -type f -printf '%s %p\n' | sort -nr | head -40
+
+      - name: Decompile DEX or APK files
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 3 https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip -o jadx.zip
+          mkdir jadx
+          unzip -q jadx.zip -d jadx
+          chmod +x jadx/bin/jadx
+          mapfile -d '' INPUTS < <(find classes-upload -type f \( -iname '*.dex' -o -iname '*.apk' -o -iname '*.jar' \) -print0)
+          if [ "${#INPUTS[@]}" -gt 0 ]; then
+            jadx/bin/jadx --show-bad-code -d decompiled "${INPUTS[@]}" || true
+          else
+            echo "No DEX/APK/JAR inputs found in archive." > decompile-status.txt
+          fi
+
+      - name: Find instruction menus and localization resources
+        run: |
+          set -euxo pipefail
+          {
+            echo "=== Archive file inventory ==="
+            cat classes-file-list.txt
+            echo "=== Instruction-related strings ==="
+            grep -RniE 'Инструкц|Instructions|Instrucciones|инструкц|instruction|guide|manual|help' classes-upload decompiled 2>/dev/null | head -200 || true
+            echo "=== Locale and resource references ==="
+            grep -RniE 'Locale|Resources|getString|setText|WebView|assets/|\.html|\.json|\.xml' decompiled 2>/dev/null | head -300 || true
+            echo "=== Decompiled source file counts ==="
+            find decompiled -type f 2>/dev/null | awk -F. '{print $NF}' | sort | uniq -c | sort -nr || true
+          } > faceforge-classes-analysis.txt
+          cat faceforge-classes-analysis.txt
+
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-classes-analysis
+          path: |
+            faceforge-classes-analysis.txt
+            classes-file-list.txt
+            decompiled/
+          if-no-files-found: error
+          retention-days: 14
