@@ -186,8 +186,10 @@ def main():
         targets.append(p)
     # The complete 120-topic Help/Instructions catalogue is compiled into this
     # synthetic callback outside the FaceForge package; include it explicitly.
-    for p in root.glob("smali*/com/google/a/a/a/a/A$ExternalSyntheticLambda0.smali"):
-        targets.append(p)
+    help_files = list(root.glob("smali*/com/google/a/a/a/a/A*ExternalSyntheticLambda0.smali"))
+    if not help_files:
+        raise SystemExit("Instructions help content class A$ExternalSyntheticLambda0.smali not found")
+    targets.extend(help_files)
     targets = sorted(set(targets))
     occurrences = []
     unique = set()
@@ -232,7 +234,6 @@ def main():
     ENGINE_VERSIONS = {
         "bg": "opus-mt-ru-bg-v1",
         "en": "opus-mt-ru-en-v6-clean",
-        "es": "opus-mt-ru-en-es-v1",
     }
     for lang, engine in ENGINE_VERSIONS.items():
         cache_key = "_engine_" + lang
@@ -256,14 +257,16 @@ def main():
                 # never discards hours of already translated strings.
                 known.update({missing[i]: value for i, value in batch_values.items()})
                 cache[lang] = known
-                cache["_engine_" + lang] = ENGINE_VERSIONS[lang]
+                if lang in ENGINE_VERSIONS:
+                    cache["_engine_" + lang] = ENGINE_VERSIONS[lang]
                 temporary_cache = cache_path.with_suffix(".tmp")
                 temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
                 temporary_cache.replace(cache_path)
             new_values = translate_all(missing, lang, on_batch=save_completed_batch)
             known.update({source: new_values[i] for i, source in enumerate(missing)})
             cache[lang] = known
-            cache["_engine_" + lang] = ENGINE_VERSIONS[lang]
+            if lang in ENGINE_VERSIONS:
+                cache["_engine_" + lang] = ENGINE_VERSIONS[lang]
             cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         else:
             print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
@@ -293,7 +296,7 @@ def main():
         path.write_text("\n".join(output) + "\n", encoding="utf-8")
     print(f"Patched {len(occurrences)} UI string occurrences across {len(by_path)} Smali files.", flush=True)
     # Replace the original author's 4PDA profile action with the community Telegram group.
-    author_link_files = list(root.glob("smali*/ru/sheriff79/faceforge/ui/CityScreenKt$ExternalSyntheticLambda13.smali"))
+    author_link_files = list(root.glob("smali*/ru/sheriff79/faceforge/ui/CityScreenKt*ExternalSyntheticLambda13.smali"))
     if not author_link_files:
         raise SystemExit("Author profile link class CityScreenKt$ExternalSyntheticLambda13.smali not found")
     old_author_url = "https://4pda.to/forum/index.php?showuser=2456369"
