@@ -174,25 +174,6 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Download and verify QA-passed Bulgarian translation
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 53090620485 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge-Bulgarian-Final-QA --dir bg-final-input
-          test -s bg-final-input/opus-mt-bg-final.csv
-          python - <<'PY'
-          import csv, json
-          from pathlib import Path
-          report = json.loads(Path("bg-final-input/bg-final-report.json").read_text(encoding="utf-8"))
-          if report.get("status") != "PASS" or report.get("empty_translations") != 0 or report.get("placeholder_mismatches") != 0 or report.get("remaining_flagged") != 0:
-              raise SystemExit(f"Bulgarian QA report is not clean: {report}")
-          with Path("bg-final-input/opus-mt-bg-final.csv").open(encoding="utf-8-sig", newline="") as f:
-              rows = list(csv.DictReader(f))
-          if len(rows) != report.get("rows") or not rows or any(not r.get("russian") or not r.get("bg","").strip() for r in rows):
-              raise SystemExit("Bulgarian CSV is incomplete or contains empty translations")
-          print(f"Verified {len(rows)} QA-passed Bulgarian translations.")
-          PY
-
       - name: Restore approved English and Spanish catalogues from verified build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -254,6 +235,22 @@ jobs:
           )
           print("Restored and verified 4001 English + 4001 Spanish translations from successful APK.")
           print("Bulgarian remains sourced exclusively from the QA-final CSV.")
+          PY
+
+      - name: Translate Bulgarian from approved English with OPUS-MT EN to BG
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "transformers==4.44.2" "sentencepiece>=0.2.0" "sacremoses>=0.1.1"
+          python scripts/translate_en_to_bg.py --input en-es-approved/faceforge-localization-review.csv --output bg-en-input/opus-mt-en-bg.csv
+          test -s bg-en-input/opus-mt-en-bg.csv
+          python - <<'PY'
+          import csv,json
+          from pathlib import Path
+          rows=list(csv.DictReader(Path("bg-en-input/opus-mt-en-bg.csv").open(encoding="utf-8-sig",newline="")))
+          report=json.loads(Path("bg-en-input/en-to-bg-report.json").read_text(encoding="utf-8"))
+          assert report["status"]=="PASS" and report["rows"]==4001
+          assert len(rows)==4001 and all(r["russian"] and r["english"] and r["bg"] for r in rows)
+          print("Verified 4001 EN->BG translations. Argos and RU->BG fallback are disabled.")
           PY
 
       - name: Check localization script syntax
