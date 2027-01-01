@@ -199,6 +199,8 @@ def main():
         cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
     except Exception:
         cache = {}
+    if cache.get("_engine") != "opus-mt-v1":
+        cache = {"_engine": "opus-mt-v1"}
     translations = {}
     for lang in LANGS:
         known = cache.get(lang, {})
@@ -211,12 +213,14 @@ def main():
                 # never discards hours of already translated strings.
                 known.update({missing[i]: value for i, value in batch_values.items()})
                 cache[lang] = known
+                cache["_engine"] = "opus-mt-v1"
                 temporary_cache = cache_path.with_suffix(".tmp")
                 temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
                 temporary_cache.replace(cache_path)
             new_values = translate_all(missing, lang, on_batch=save_completed_batch)
             known.update({source: new_values[i] for i, source in enumerate(missing)})
             cache[lang] = known
+            cache["_engine"] = "opus-mt-v1"
             cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         else:
             print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
