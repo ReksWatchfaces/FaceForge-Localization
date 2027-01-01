@@ -160,7 +160,7 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Gota";
             return "Drop";
         }
-        int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
+        int column = "bg".equals(lang) ? 1 : ("es".equals(lang) ? 2 : 0);
         Properties map = load();
         if (map == null) return source;
         String key = Base64.encodeToString(source.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP | Base64.NO_PADDING);
