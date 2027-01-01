@@ -3,11 +3,9 @@ import argparse, base64, csv, json, os, pathlib, re, time
 import torch
 from transformers import MarianMTModel, MarianTokenizer
 
-LANGS = ("en", "bg", "es")  # BG selector remains; BG translation will be reviewed in a later phase
+LANGS = ("en", "es")
 MODELS = {
     "ru-en": "Helsinki-NLP/opus-mt-ru-en",
-    "ru-bg": "Helsinki-NLP/opus-mt-ru-bg",
-    "en-bg": "Helsinki-NLP/opus-mt-en-bg",
     "en-es": "Helsinki-NLP/opus-mt-en-es",
 }
 MARKER = re.compile(r"FFLOC(\d{5})\s*[:：]?\s*")
@@ -121,18 +119,11 @@ def opus_translate_texts(texts, pair):
     return [" ".join(value for _, value in sorted(parts)).strip() for parts in translated_chunks]
 
 def translate_all(strings, target, on_batch=None):
-    """OPUS-MT. Bulgarian uses direct RU->BG; English/Spanish use RU->EN pivot."""
+    """Translate Russian UI strings to English or Spanish through OPUS-MT."""
+    if target not in ("en", "es"):
+        raise ValueError(f"Unsupported target language: {target}")
     result = {}
-    pending = []
-    # Bulgarian spelling is identical for this common UI label; OPUS-MT
-    # sometimes returns an empty sequence for this one-word source.
-    manual = {"График": "График", "Ещё": "Още", "Круг": "Кръг", "Привязка к центру": "Подравняване към центъра", "Ромб": "Ромб"} if target == "bg" else {}
-    for idx, source in enumerate(strings):
-        manual_source = source.strip()
-        if manual_source in manual:
-            result[idx] = manual[manual_source]
-        else:
-            pending.append((idx, source))
+    pending = list(enumerate(strings))
     batch_count = (len(pending) + INFERENCE_BATCH_SIZE - 1) // INFERENCE_BATCH_SIZE
     translation_started = time.monotonic()
     for batch_no, offset in enumerate(range(0, len(pending), INFERENCE_BATCH_SIZE), 1):
@@ -143,12 +134,8 @@ def translate_all(strings, target, on_batch=None):
             safe, tokens = protect(source)
             safe_texts.append(safe)
             saved_tokens.append(tokens)
-        if target == "bg":
-            # Prefer the dedicated Russian-to-Bulgarian model for UI strings.
-            translated = opus_translate_texts(safe_texts, "ru-bg")
-        else:
-            english = opus_translate_texts(safe_texts, "ru-en")
-            translated = english if target == "en" else opus_translate_texts(english, "en-es")
+        english = opus_translate_texts(safe_texts, "ru-en")
+        translated = english if target == "en" else opus_translate_texts(english, "en-es")
         for (idx, _), value, tokens in zip(batch, translated, saved_tokens):
             result[idx] = unprotect(value, tokens)
         if on_batch:
@@ -156,27 +143,15 @@ def translate_all(strings, target, on_batch=None):
         elapsed = max(time.monotonic() - translation_started, 0.001)
         rate = len(result) / elapsed * 60
         print(f"OPUS-MT {target}: {batch_no}/{batch_count} batches ({len(result)}/{len(strings)} strings); {rate:.1f} strings/min", flush=True)
-    # Marian occasionally emits an empty sequence for an individual short UI
-    # string even though the batch completes. Retry those entries alone rather
-    # than failing the entire multi-hour localization run or caching blanks.
     empty_indices = [idx for idx, value in result.items() if not value.strip()]
     for idx in empty_indices:
         source = strings[idx]
         safe, saved = protect(source)
         recovered = ""
         for attempt in range(1, 4):
-            if target == "bg":
-                recovered = opus_translate_texts([safe], "ru-bg")[0].strip()
-                if not recovered:
-                    english_one = opus_translate_texts([safe], "ru-en")[0].strip()
-                    if english_one:
-                        recovered = opus_translate_texts([english_one], "en-bg")[0].strip()
-            else:
-                english_one = opus_translate_texts([safe], "ru-en")[0].strip()
-                if target == "en":
-                    recovered = english_one
-                elif english_one:
-                    recovered = opus_translate_texts([english_one], "en-es")[0].strip()
+            english_one = opus_translate_texts([safe], "ru-en")[0].strip()
+            recovered = english_one if target == "en" else (
+                opus_translate_texts([english_one], "en-es")[0].strip() if english_one else "")
             if recovered:
                 recovered = unprotect(recovered, saved)
                 print(f"Recovered empty {target} translation at index {idx} (attempt {attempt}).", flush=True)
@@ -193,21 +168,7 @@ def main():
     ap.add_argument("decoded", type=pathlib.Path)
     args = ap.parse_args()
     root = args.decoded
-    # Replace the old profile link everywhere it is stored as plain text.
-    old_link = b"https://4pda.to/forum/index.php?showuser=2456369"
-    new_link = b"https://t.me/SamsungGalaxywatchBulgaria"
-    changed_links = 0
-    for candidate in root.rglob("*"):
-        if not candidate.is_file():
-            continue
-        try:
-            raw = candidate.read_bytes()
-            if old_link in raw:
-                candidate.write_bytes(raw.replace(old_link, new_link))
-                changed_links += 1
-        except OSError:
-            pass
-    print(f"Updated community link in {changed_links} decoded files.", flush=True)
+    # Original application links are intentionally left byte-for-byte unchanged.
 
     package_root = root / "smali_classes2/ru/sheriff79/faceforge/ui"
     if not package_root.exists():
@@ -259,12 +220,12 @@ def main():
         cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
     except Exception:
         cache = {}
-    if cache.get("_engine") != "opus-mt-v2-ru-bg-direct":
-        cache = {"_engine": "opus-mt-v2-ru-bg-direct"}
+    if cache.get("_engine") != "opus-mt-v3-en-es":
+        cache = {"_engine": "opus-mt-v3-en-es"}
     translations = {}
     for lang in LANGS:
         known = cache.get(lang, {})
-        # Refresh Bulgarian only: previous cached translations need correction.
+        # Reuse only EN/ES cache entries; no Bulgarian catalogue is generated.
         missing = [source for source in strings if not known.get(source)]
         if missing:
             print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
@@ -273,19 +234,19 @@ def main():
                 # never discards hours of already translated strings.
                 known.update({missing[i]: value for i, value in batch_values.items()})
                 cache[lang] = known
-                cache["_engine"] = "opus-mt-v2-ru-bg-direct"
+                cache["_engine"] = "opus-mt-v3-en-es"
                 temporary_cache = cache_path.with_suffix(".tmp")
                 temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
                 temporary_cache.replace(cache_path)
             new_values = translate_all(missing, lang, on_batch=save_completed_batch)
             known.update({source: new_values[i] for i, source in enumerate(missing)})
             cache[lang] = known
-            cache["_engine"] = "opus-mt-v1"
+            cache["_engine"] = "opus-mt-v3-en-es"
             cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
         else:
             print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
         translations[lang] = {i: known[source] for i, source in enumerate(strings)}
-    # Runtime lookup uses ASCII-only Java Properties: base64(Russian)=base64(BG),base64(EN),base64(ES)
+    # Runtime lookup: base64(Russian)=base64(EN),base64(ES)
     assets = root / "assets"
     assets.mkdir(exist_ok=True)
     with (assets / "faceforge-localization.properties").open("w", encoding="ascii", newline="\n") as f:
@@ -366,9 +327,9 @@ def main():
     with (root.parent / "faceforge-localization-review.csv").open("w", encoding="utf-8-sig", newline="") as f:
         import csv
         w = csv.writer(f)
-        w.writerow(["russian","bulgarian","english","spanish"])
+        w.writerow(["russian","english","spanish"])
         for i, source in enumerate(strings):
-            w.writerow([source, translations["bg"][i], translations["en"][i], translations["es"][i]])
+            w.writerow([source, translations["en"][i], translations["es"][i]])
 
 if __name__ == "__main__":
     main()

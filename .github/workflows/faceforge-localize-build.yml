@@ -53,13 +53,19 @@ jobs:
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
 
-      - name: Install and wire FaceForge launcher icon
+      - name: Install shared EN-ES icon artwork for launcher and Telegram button
         run: |
-          sudo apt-get update
-          sudo apt-get install -y librsvg2-bin
+          set -euxo pipefail
+          test -s localization/eng.png
+          test -s localization/esp.png
+          mkdir -p decoded/assets/locale-icons
           mkdir -p decoded/res/drawable-nodpi
-          rsvg-convert -w 512 -h 512 localization/faceforge_launcher.svg -o decoded/res/drawable-nodpi/faceforge_launcher.png
-          test -s decoded/res/drawable-nodpi/faceforge_launcher.png
+          mkdir -p decoded/res/drawable-es-nodpi
+          install -D localization/eng.png decoded/assets/locale-icons/eng.png
+          install -D localization/esp.png decoded/assets/locale-icons/esp.png
+          # The exact same artwork is used by the floating Telegram button and launcher.
+          install -D localization/eng.png decoded/res/drawable-nodpi/faceforge_launcher.png
+          install -D localization/esp.png decoded/res/drawable-es-nodpi/faceforge_launcher.png
           python - <<'PY'
           from pathlib import Path
           import re
@@ -70,8 +76,12 @@ jobs:
               raise SystemExit("Application launcher icon attribute not found")
           s = re.sub(r'android:roundIcon="@[^"]+"', 'android:roundIcon="@drawable/faceforge_launcher"', s, count=1)
           p.write_text(s, encoding="utf-8")
-          print("Installed new FaceForge launcher icon and updated AndroidManifest.xml")
+          print("Installed the same EN/ES artwork for launcher and Telegram floating button.")
           PY
+          test -s decoded/assets/locale-icons/eng.png
+          test -s decoded/assets/locale-icons/esp.png
+          test -s decoded/res/drawable-nodpi/faceforge_launcher.png
+          test -s decoded/res/drawable-es-nodpi/faceforge_launcher.png
 
       - name: Restore translation cache
         uses: actions/cache/restore@v4
@@ -153,18 +163,18 @@ jobs:
             --ks-key-alias faceforge-localization \
             --ks-pass "pass:$KEYSTORE_PASS" \
             --key-pass "pass:$KEYSTORE_PASS" \
-            --out FaceForge-GZ-EN-ES.apk FaceForge-2.29-aligned.apk
-          apksigner verify --verbose --print-certs FaceForge-GZ-EN-ES.apk
-          aapt dump badging FaceForge-2.29-BG-EN-ES.apk | head -20
+            --out FaceForge-2.29-EN-ES.apk FaceForge-2.29-aligned.apk
+          apksigner verify --verbose --print-certs FaceForge-2.29-EN-ES.apk
+          aapt dump badging FaceForge-2.29-EN-ES.apk | head -20
 
       - name: Upload signed APK and translation review
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: FaceForge-2.29-BG-EN-ES
+          name: FaceForge-2.29-EN-ES
           path: |
-            FaceForge-2.29-BG-EN-ES.apk
+            FaceForge-2.29-EN-ES.apk
             faceforge-localization-review.csv
             source-apk-sha256.txt
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
