@@ -72,12 +72,12 @@ jobs:
           from pathlib import Path
           import re
           root = Path("decoded")
-          # Preserve URLs; route only contact intents to the Telegram Web Android package.
+          # Preserve URL strings and target the Android Intent at Telegram Web.
           from pathlib import Path
           import re
           root = Path("decoded")
           url_markers = re.compile(r"(?i)(?:t\.me/|telegram\.me/|telegram\.dog/|4pda\.)")
-          intent_data = re.compile(r"(?m)^([ \t]*invoke-virtual\s+\{([vp]\d+),\s*([vp]\d+)\},\s*Landroid/content/Intent;->setData\(Landroid/net/Uri;\)Landroid/content/Intent;.*)$")
+          start_activity = re.compile(r"(?m)^([ \t]*invoke-(?:virtual|interface)(?:/range)?\s+\{([^}]+)\},\s*L[^;]+;->startActivity(?:ForResult)?\(Landroid/content/Intent;.*)$")
           patched = 0
           candidates = 0
           for path in root.rglob("*.smali"):
@@ -95,19 +95,26 @@ jobs:
                       continue
                   candidates += 1
                   def add_package(match):
-                      receiver, arg = match.group(2), match.group(3)
-                      return (match.group(1) +
-                              "\n    const-string " + arg + ', "org.telegram.messenger.web"' +
-                              "\n    invoke-virtual {" + receiver + ", " + arg + "}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;")
-                  updated, count = intent_data.subn(add_package, method)
+                      regs = match.group(2).strip()
+                      if ".." in regs:
+                          regs = regs.split("..")[-1].strip()
+                      else:
+                          regs = [x.strip() for x in regs.split(",")]
+                          if len(regs) < 2:
+                              return match.group(1)
+                          regs = regs[1]
+                      return ('    const-string ' + regs + ', "org.telegram.messenger.web"\n' +
+                              '    invoke-virtual {' + regs + ', ' + regs + '}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;\n' +
+                              match.group(1))
+                  updated, count = start_activity.subn(add_package, method)
                   patched += count
                   output.append(updated)
               new_source = "".join(output)
               if new_source != source:
                   path.write_text(new_source, encoding="utf-8")
-          print(f"Preserved original URLs; added Telegram Web package routing to {patched} Intent.setData call(s) across {candidates} matching methods.")
+          print(f"Preserved original URLs; routed {patched} matching Telegram/legacy-contact startActivity call(s) across {candidates} methods.")
           if patched == 0:
-              raise SystemExit("No matching Telegram/4PDA link Intent.setData call found; refusing to build.")
+              raise SystemExit("No Telegram/4PDA link launch call was identified; refusing to build.")
           # Replace the screenshot/author watermark in decoded text resources and smali.
           author_changed = 0
           for path in root.rglob("*"):
