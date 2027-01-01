@@ -14,7 +14,7 @@ LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*"
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
 PLACEHOLDER = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]')
 MAX_SOURCE_TOKENS = 420
-INFERENCE_BATCH_SIZE = 256
+INFERENCE_BATCH_SIZE = 192
 MODEL_CACHE = {}
 
 def smali_unquote(s):
