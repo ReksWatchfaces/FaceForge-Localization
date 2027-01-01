@@ -82,26 +82,24 @@ jobs:
             faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-
             faceforge-translations-v1-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}
 
-      - name: Set up Python for offline translation
+      - name: Set up Python for OPUS-MT translation
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+          cache: pip
 
-      - name: Install Argos Translate and language models
+      - name: Cache OPUS-MT model weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: opus-mt-models-v1-${{ runner.os }}-${{ hashFiles('scripts/localize_faceforge.py') }}
+          restore-keys: |
+            opus-mt-models-v1-${{ runner.os }}-
+
+      - name: Install OPUS-MT runtime
         run: |
-          python -m pip install --upgrade pip argostranslate
-          python - <<'PY'
-          import argostranslate.package
-          argostranslate.package.update_package_index()
-          available = argostranslate.package.get_available_packages()
-          required = [('ru','en'), ('en','bg'), ('en','es')]
-          for source, target in required:
-              package = next((p for p in available if p.from_code == source and p.to_code == target), None)
-              if package is None:
-                  raise SystemExit(f"Missing Argos model {source}->{target}")
-              print(f"Installing {source}->{target}: {package.package_version}", flush=True)
-              argostranslate.package.install_from_path(package.download())
-          PY
+          python -m pip install --upgrade pip
+          python -m pip install torch transformers sentencepiece sacremoses
 
       - name: Install approved BG EN ES icons as app assets
         run: |
