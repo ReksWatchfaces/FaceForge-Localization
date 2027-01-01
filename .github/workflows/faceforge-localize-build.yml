@@ -112,6 +112,20 @@ jobs:
           test -s decoded/assets/locale-icons/bg.png
           test -s decoded/assets/locale-icons/eng.png
           test -s decoded/assets/locale-icons/esp.png
+          mkdir -p decoded/res/drawable-bg decoded/res/drawable-es decoded/res/drawable
+          cp localization/bg.png decoded/res/drawable-bg/faceforge_locale_launcher.png
+          cp localization/esp.png decoded/res/drawable-es/faceforge_locale_launcher.png
+          cp localization/eng.png decoded/res/drawable/faceforge_locale_launcher.png
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path("decoded/AndroidManifest.xml")
+          s=p.read_text(encoding="utf-8")
+          s,n=re.subn(r'android:icon="@[^"]+"','android:icon="@drawable/faceforge_locale_launcher"',s,count=1)
+          if n!=1: raise SystemExit("Cannot set localized launcher icon")
+          s=re.sub(r'android:roundIcon="@[^"]+"','android:roundIcon="@drawable/faceforge_locale_launcher"',s,count=1)
+          p.write_text(s,encoding="utf-8")
+          PY
 
       - name: Translate UI and patch locale-aware lookups
         run: |
