@@ -360,7 +360,10 @@ public final class LocaleTranslator {
             telegram.setOnClickListener(v -> openTelegram(activity,"https://t.me/SamsungGalaxywatchBulgaria"));
             // The original APK exposes the author label as "Sheriff79".
             // Make that label open the same official Telegram community link.
-            root.post(() -> wireSheriffTelegramLinks(root, activity));
+            // The About submenu is opened after startup; rescan the view tree whenever
+            // Android lays out the menu so Sheriff79 remains clickable there.
+            root.getViewTreeObserver().addOnGlobalLayoutListener(
+                () -> wireSheriffTelegramLinks(root, activity));
             final float touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
             telegram.setOnTouchListener(new View.OnTouchListener() {
                 private float downRawX, downRawY;
