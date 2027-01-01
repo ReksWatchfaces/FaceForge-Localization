@@ -47,6 +47,12 @@ public final class LocaleTranslator {
         if (context != null) appContext = context.getApplicationContext();
     }
 
+    private static String phoneUiLanguage() {
+        String system = Locale.getDefault().getLanguage();
+        if ("bg".equals(system) || "en".equals(system) || "es".equals(system)) return system;
+        return "bg";
+    }
+
     private static String language() {
         // An explicit in-app choice wins. Until the user chooses, follow the
         // Android locale when supported and use Bulgarian as the project default.
@@ -209,7 +215,10 @@ public final class LocaleTranslator {
             language.setOnClickListener(v -> {
                 String[] labels={"🇧🇬  Български","🇬🇧  English","🇪🇸  Español"};
                 String[] codes={"bg","en","es"};
-                String title = "bg".equals(language()) ? "Език" : ("es".equals(language()) ? "Idioma" : "Language");
+                // Keep the language-picker control in the phone's system language,
+                // regardless of the app language selected inside the picker.
+                String phoneLang = phoneUiLanguage();
+                String title = "bg".equals(phoneLang) ? "Език" : ("es".equals(phoneLang) ? "Idioma" : "Language");
                 new AlertDialog.Builder(activity).setTitle(title)
                     .setItems(labels,(dialog,which)->{
                         selectedLanguage=codes[which];
