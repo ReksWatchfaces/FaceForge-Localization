@@ -108,6 +108,7 @@ def opus_translate_texts(texts, pair):
         if device == "cuda":
             encoded = {k: v.to(device) for k, v in encoded.items()}
         input_max_tokens = int(encoded["input_ids"].shape[1])
+        # Decode retries per sample: output tensors may have different lengths.
         # Dynamic first-pass budget for short batches. Samples reaching the
         # budget are retried at the safe full limit; no result is silently cut.
         dynamic_budget = min(288, max(64, int(input_max_tokens * 1.5) + 32))
