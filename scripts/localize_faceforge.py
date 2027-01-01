@@ -3,7 +3,7 @@ import argparse, base64, csv, json, os, pathlib, re, time
 import torch
 from transformers import MarianMTModel, MarianTokenizer
 
-LANGS = ("bg", "en", "es")
+LANGS = ("en", "bg", "es")
 MODELS = {
     "ru-en": "Helsinki-NLP/opus-mt-ru-en",
     "en-bg": "Helsinki-NLP/opus-mt-en-bg",
@@ -219,6 +219,8 @@ def main():
             try:
                 value = smali_unquote(m.group(2))
             except Exception:
+                continue
+            if not value.strip():
                 continue
             if CYRILLIC.search(value) or value in {
                 "About App", "About application", "My Number",
