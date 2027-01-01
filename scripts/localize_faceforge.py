@@ -13,7 +13,7 @@ MARKER = re.compile(r"FFLOC(\d{5})\s*[:：]?\s*")
 LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
 PLACEHOLDER = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]')
-MAX_SOURCE_TOKENS = 420
+MAX_SOURCE_TOKENS = 220
 INFERENCE_BATCH_SIZE = 128
 MODEL_CACHE = {}
 
@@ -107,9 +107,12 @@ def opus_translate_texts(texts, pair):
         encoded = tokenizer(source_texts, return_tensors="pt", padding=True, truncation=False)
         if device == "cuda":
             encoded = {k: v.to(device) for k, v in encoded.items()}
+        input_max_tokens = int(encoded["input_ids"].shape[1])
         with torch.inference_mode():
-            generated = model.generate(**encoded, num_beams=1, do_sample=False, max_new_tokens=512)
+            generated = model.generate(**encoded, num_beams=1, do_sample=False, max_new_tokens=288)
         decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
+        output_max_tokens = int(generated.shape[1])
+        print(f"OPUS-MT {pair}: input_max={input_max_tokens} tokens; generated_max={output_max_tokens} tokens", flush=True)
         for (_, owner, part_index, _), value in zip(batch, decoded):
             translated_chunks[owner].append((part_index, value))
         elapsed = max(time.monotonic() - started, 0.001)
