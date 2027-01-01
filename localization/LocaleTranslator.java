@@ -296,17 +296,26 @@ public final class LocaleTranslator {
 
     private static void openTelegram(Context context,String url) {
         Uri uri = Uri.parse(url);
-        Intent telegram = new Intent(Intent.ACTION_VIEW, uri);
-        telegram.addCategory(Intent.CATEGORY_BROWSABLE);
-        telegram.setPackage("org.telegram.messenger");
-        if (!(context instanceof Activity)) telegram.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        String[] packages = {"org.telegram.messenger.web", "org.telegram.messenger"};
+        for (String packageName : packages) {
+            Intent telegram = new Intent(Intent.ACTION_VIEW, uri);
+            telegram.addCategory(Intent.CATEGORY_BROWSABLE);
+            telegram.setPackage(packageName);
+            if (!(context instanceof Activity)) telegram.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                context.startActivity(telegram);
+                return;
+            } catch (Exception unavailable) {
+                // Try the next installed Telegram package, then a browser.
+            }
+        }
+        Intent fallback = new Intent(Intent.ACTION_VIEW, uri);
+        fallback.addCategory(Intent.CATEGORY_BROWSABLE);
+        if (!(context instanceof Activity)) fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
-            context.startActivity(telegram);
-        } catch (Exception telegramWebUnavailable) {
-            Intent fallback = new Intent(Intent.ACTION_VIEW, uri);
-            fallback.addCategory(Intent.CATEGORY_BROWSABLE);
-            if (!(context instanceof Activity)) fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(fallback);
+        } catch (Exception noHandler) {
+            android.widget.Toast.makeText(context, "Не е намерено приложение за отваряне на Telegram връзката.", android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
