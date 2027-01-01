@@ -169,15 +169,6 @@ jobs:
           install -D localization/esp.png decoded/res/drawable-nodpi/faceforge_workshop_es.png
           sha256sum decoded/res/drawable-nodpi/faceforge_workshop_{bg,en,es}.png
 
-      - name: Restore translation cache
-        uses: actions/cache/restore@v4
-        with:
-          path: faceforge-translations-cache.json
-          key: faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
-          restore-keys: |
-            faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-
-            faceforge-translations-v1-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}
-
       - name: Set up Python for localization
         uses: actions/setup-python@v5
         with:
@@ -202,6 +193,69 @@ jobs:
           print(f"Verified {len(rows)} QA-passed Bulgarian translations.")
           PY
 
+      - name: Restore approved English and Spanish catalogues from verified build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download 53083538939 --repo ReksWatchfaces/FaceForge-Localization --name FaceForge --dir en-es-approved
+          test -s en-es-approved/faceforge-localization-review.csv
+          test -s en-es-approved/FaceForge.apk
+          python - <<'PY'
+          import base64, csv, json, zipfile
+          from pathlib import Path
+
+          review_path = Path("en-es-approved/faceforge-localization-review.csv")
+          bg_path = Path("bg-final-input/opus-mt-bg-final.csv")
+          with review_path.open(encoding="utf-8-sig", newline="") as f:
+              review = list(csv.DictReader(f))
+          with bg_path.open(encoding="utf-8-sig", newline="") as f:
+              bg_rows = list(csv.DictReader(f))
+
+          if len(review) != 4001 or len(bg_rows) != 4001:
+              raise SystemExit(f"Unexpected catalogue sizes: review={len(review)}, BG QA={len(bg_rows)}")
+          sources = [r.get("russian", "") for r in review]
+          bg_sources = [r.get("russian", "") for r in bg_rows]
+          if len(set(sources)) != 4001 or len(set(bg_sources)) != 4001 or set(sources) != set(bg_sources):
+              raise SystemExit("Russian source keys differ or contain duplicates across approved catalogues")
+          for lang in ("english", "spanish"):
+              if any(not (r.get(lang) or "").strip() for r in review):
+                  raise SystemExit(f"Approved {lang} catalogue contains empty translations")
+          if any(not (r.get("bg") or "").strip() for r in bg_rows):
+              raise SystemExit("QA-final Bulgarian catalogue contains empty translations")
+
+          # Independently verify that EN/ES in the review CSV exactly match
+          # the locale data embedded in the previously successful APK.
+          embedded = {}
+          with zipfile.ZipFile("en-es-approved/FaceForge.apk") as apk:
+              lines = apk.read("assets/faceforge-localization.properties").decode("ascii").splitlines()
+          for line in lines:
+              if not line or "=" not in line:
+                  continue
+              key, raw_values = line.split("=", 1)
+              values = raw_values.split(",")
+              if len(values) != 3:
+                  raise SystemExit("Malformed locale property row in verified APK")
+              source = base64.b64decode(key + "=" * ((4 - len(key) % 4) % 4)).decode("utf-8")
+              decoded = [base64.b64decode(v).decode("utf-8") for v in values]
+              embedded[source] = decoded
+          if len(embedded) != 4001 or set(embedded) != set(sources):
+              raise SystemExit("Verified APK does not contain exactly the expected 4001 locale entries")
+          by_source = {r["russian"]: r for r in review}
+          for source in sources:
+              if embedded[source][1] != by_source[source]["english"] or embedded[source][2] != by_source[source]["spanish"]:
+                  raise SystemExit("EN/ES catalogue does not match the previously successful APK")
+          cache = {
+              "en": {r["russian"]: r["english"] for r in review},
+              "es": {r["russian"]: r["spanish"] for r in review},
+          }
+          Path("faceforge-translations-cache.json").write_text(
+              json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+          )
+          print("Restored and verified 4001 English + 4001 Spanish translations from successful APK.")
+          print("Bulgarian remains sourced exclusively from the QA-final CSV.")
+          PY
+
       - name: Check localization script syntax
         run: |
           python -m py_compile scripts/localize_faceforge.py
@@ -209,13 +263,6 @@ jobs:
       - name: Translate UI and patch locale-aware lookups
         run: |
           python scripts/localize_faceforge.py decoded --bg-final-csv bg-final-input/opus-mt-bg-final.csv
-
-      - name: Save translation cache
-        if: always() && hashFiles('faceforge-translations-cache.json') != ''
-        uses: actions/cache/save@v4
-        with:
-          path: faceforge-translations-cache.json
-          key: faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-${{ github.run_id }}
 
       - name: Compile runtime locale helper
         run: |
