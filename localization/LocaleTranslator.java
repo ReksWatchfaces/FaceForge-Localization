@@ -203,7 +203,7 @@ public final class LocaleTranslator {
                 || normalized.equals("create, convert and install watch faces with one touch")
                 || normalized.equals("create, convert and install watch faces with one tap")
                 || normalized.equals("crea, convierte e instala esferas con un solo toque")) {
-            if ("bg".equals(lang)) return "Създаване, конвертиране и инсталиране на циферблати с едно докосване";
+            if ("bg".equals(lang)) return "Създавайте, конвертирайте и поставете на часовника с едно докосване";
             if ("es".equals(lang)) return "Crear, convertir e instalar esferas con un solo toque";
             return "Create, convert and install watch faces with one tap";
         }
