@@ -222,6 +222,9 @@ def main():
                 continue
             if not value.strip():
                 continue
+            # Single-letter Cyrillic fragments are bytecode fragments, not UI labels.
+            if len(value.strip()) == 1 and CYRILLIC.fullmatch(value.strip()):
+                continue
             if CYRILLIC.search(value) or value in {
                 "About App", "About application", "My Number",
                 "О.Приложение", "О приложение", "О приложении",
