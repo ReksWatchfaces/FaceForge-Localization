@@ -135,7 +135,10 @@ def translate_all(strings, target, on_batch=None):
             safe_texts.append(safe)
             saved_tokens.append(tokens)
         if target == "bg":
-            translated = opus_translate_texts(safe_texts, "ru-bg")
+            # The ru-bg model supports both Cyrillic and Latin Bulgarian;
+            # explicitly request the standard Cyrillic target.
+            bulgarian_inputs = [">>bul<< " + text for text in safe_texts]
+            translated = opus_translate_texts(bulgarian_inputs, "ru-bg")
         else:
             english = opus_translate_texts(safe_texts, "ru-en")
             translated = english if target == "en" else opus_translate_texts(english, "en-es")
@@ -232,7 +235,7 @@ def main():
     # Version each target-language cache independently. Bulgarian is generated
     # directly from Russian; English and Spanish retain their established pipeline.
     ENGINE_VERSIONS = {
-        "bg": "opus-mt-ru-bg-v1",
+        "bg": "opus-mt-ru-bg-v2-bul",
         "en": "opus-mt-ru-en-v6-clean",
     }
     for lang, engine in ENGINE_VERSIONS.items():
