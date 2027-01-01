@@ -229,7 +229,11 @@ def main():
                 continue
             if not value.strip():
                 continue
-            # Single-letter Cyrillic fragments are bytecode fragments, not UI labels.
+            # Tiny uppercase Cyrillic fragments can be split out of compiled Compose
+            # text and are not standalone UI labels. "ЖМ" is one such fragment in
+            # this APK; sending it to OPUS-MT repeatedly produces an empty sequence.
+            if value.strip() == "ЖМ":
+                continue
             if len(value.strip()) == 1 and CYRILLIC.fullmatch(value.strip()):
                 continue
             if CYRILLIC.search(value) or value in {
