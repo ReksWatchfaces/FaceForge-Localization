@@ -72,20 +72,48 @@ jobs:
           from pathlib import Path
           import re
           root = Path("decoded")
-          pattern = re.compile(r'(?i)(?:(?:https?://)?(?:www\.)?(?:4pda\.[A-Za-z0-9.-]+|t\.me|telegram\.me|telegram\.dog)(?:/[^\s"\\]*)?)')
-          changed = 0
-          for path in root.rglob("*"):
-              if not path.is_file() or path.suffix.lower() not in {".smali", ".xml", ".json", ".txt", ".html", ".properties"}:
-                  continue
+          # Keep the original URL strings intact. Route only intents created in
+          # methods containing Telegram/legacy contact URLs to the Telegram Web package.
+          from pathlib import Path
+          import re
+          root = Path("decoded")
+          url_markers = re.compile(r"(?i)(?:t\\.me/|telegram\\.me/|telegram\\.dog/|4pda\\.)")
+          patched = 0
+          candidates = 0
+          for path in root.rglob("*.smali"):
               try:
-                  original = path.read_text(encoding="utf-8")
+                  source = path.read_text(encoding="utf-8")
               except (UnicodeDecodeError, OSError):
                   continue
-              updated, count = pattern.subn("org.telegram.messenger.web", original)
-              if count:
-                  path.write_text(updated, encoding="utf-8")
-                  changed += count
-          print(f"Replaced {changed} legacy 4PDA/Telegram URL(s) with org.telegram.messenger.web; floating button code was not edited.")
+              if not url_markers.search(source):
+                  continue
+              # Work method-by-method so unrelated browser links remain unchanged.
+              parts = re.split(r"(?m)(?=^\\.method\\b)", source)
+              output = [parts[0]]
+              for method in parts[1:]:
+                  if not url_markers.search(method):
+                      output.append(method)
+                      continue
+                  candidates += 1
+                  def route_intent(match):
+                      nonlocal_dummy = None
+                      receiver, arg = match.group(1), match.group(2)
+                      return (match.group(0) +
+                              f"\\n    const-string {arg}, \\"org.telegram.messenger.web\\""+
+                              f"\\n    invoke-virtual {{{receiver}, {arg}}}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;")
+                  updated, count = re.subn(
+                      r"(?m)^([ \\t]*invoke-virtual\\s+\\{([vp]\\d+),\\s*([vp]\\d+)\\},\\s*Landroid/content/Intent;->setData\\(Landroid/net/Uri;\\)Landroid/content/Intent;.*)$",
+                      lambda m: m.group(1) + "\\n    const-string " + m.group(3) + ', "org.telegram.messenger.web"' +
+                                "\\n    invoke-virtual {" + m.group(2) + ", " + m.group(3) + "}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;",
+                      method)
+                  patched += count
+                  output.append(updated)
+              new_source = "".join(output)
+              if new_source != source:
+                  path.write_text(new_source, encoding="utf-8")
+          print(f"Preserved all original URLs; added Telegram Web package routing to {patched} matching Intent.setData call(s) across {candidates} methods.")
+          if patched == 0:
+              raise SystemExit("No Telegram/4PDA URL Intent.setData call was found; refusing to build a misleading APK.")
           # Replace the screenshot/author watermark in decoded text resources and smali.
           author_changed = 0
           for path in root.rglob("*"):
