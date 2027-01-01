@@ -101,7 +101,7 @@ public final class LocaleTranslator {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.TOP | Gravity.RIGHT);
-        lp.setMargins(0, dp(activity, 8), dp(activity, 10), 0);
+        lp.setMargins(0, dp(activity, 48), dp(activity, 10), 0);
         root.addView(button, lp);
         button.bringToFront();
         updateLanguageButton(button);
@@ -149,7 +149,11 @@ public final class LocaleTranslator {
                 prefs.edit().putString("language_override", values[which]).apply();
                 String after = language();
                 d.dismiss();
-                if (!before.equals(after) || "auto".equals(values[which])) activity.recreate();
+                if (!before.equals(after) || "auto".equals(values[which])) {
+                    activity.getWindow().getDecorView().postDelayed(() -> {
+                        if (!activity.isFinishing() && !activity.isDestroyed()) activity.recreate();
+                    }, 180);
+                }
             })
             .setNegativeButton("bg".equals(language()) ? "Отказ"
                 : ("es".equals(language()) ? "Cancelar" : "Cancel"), null)
@@ -410,21 +414,9 @@ public final class LocaleTranslator {
     }
 
     /** Adds a non-interactive flag-pattern frame around the full app window. */
+    /** Disabled: the full-window flag overlay obscured the FaceForge home UI on some devices. */
     public static void installHomeFlagFrame(Activity activity) {
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
-        final String lang = language();
-        final View decor = activity.getWindow().getDecorView();
-        decor.post(() -> {
-            if (!(decor instanceof ViewGroup)) return;
-            ViewGroup root = (ViewGroup) decor;
-            if (root.findViewWithTag("faceforge-national-flag-frame") != null) return;
-            FlagFrame frame = new FlagFrame(activity, lang);
-            frame.setTag("faceforge-national-flag-frame");
-            frame.setClickable(false);
-            frame.setFocusable(false);
-            root.addView(frame, new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        });
+        // Intentionally disabled. Keep the home screen and its settings fully interactive.
     }
 
     /** Adds a second, independent flag-colour frame around the home workshop tile. */
