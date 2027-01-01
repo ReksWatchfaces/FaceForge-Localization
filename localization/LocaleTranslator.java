@@ -188,8 +188,12 @@ public final class LocaleTranslator {
             float d = activity.getResources().getDisplayMetrics().density;
             TextView language = new TextView(activity);
             language.setTag("faceforge-language-control");
-            language.setText("🌐");
-            language.setTextSize(22);
+            String activeLang = language();
+            String activeFlag = "bg".equals(activeLang) ? "🇧🇬" : ("es".equals(activeLang) ? "🇪🇸" : "🇬🇧");
+            language.setText(activeFlag);
+            language.setContentDescription("bg".equals(activeLang) ? "Избор на език"
+                : ("es".equals(activeLang) ? "Seleccionar idioma" : "Select language"));
+            language.setTextSize(25);
             language.setGravity(Gravity.CENTER);
             language.setTextColor(Color.WHITE);
             language.setBackground(roundButton());
@@ -197,9 +201,21 @@ public final class LocaleTranslator {
             lp.topMargin=(int)(76*d); lp.rightMargin=(int)(12*d);
             root.addView(language,lp);
             language.setOnClickListener(v -> {
-                String[] labels={"Български","English","Español"};
+                String current = language();
+                String[] labels;
+                String title;
+                if ("bg".equals(current)) {
+                    title = "Избери език";
+                    labels = new String[]{"🇧🇬 Български", "🇬🇧 Английски", "🇪🇸 Испански"};
+                } else if ("es".equals(current)) {
+                    title = "Seleccionar idioma";
+                    labels = new String[]{"🇧🇬 Búlgaro", "🇬🇧 Inglés", "🇪🇸 Español"};
+                } else {
+                    title = "Select language";
+                    labels = new String[]{"🇧🇬 Bulgarian", "🇬🇧 English", "🇪🇸 Spanish"};
+                }
                 String[] codes={"bg","en","es"};
-                new AlertDialog.Builder(activity).setTitle("Language")
+                new AlertDialog.Builder(activity).setTitle(title)
                     .setItems(labels,(dialog,which)->{
                         selectedLanguage=codes[which];
                         activity.getSharedPreferences("faceforge_localization",Context.MODE_PRIVATE).edit().putString("selected_language",codes[which]).apply();
