@@ -1,7 +1,11 @@
 {
   "profile": "faceforge-bg-en-es",
   "source_apk": "FaceForge_2.29_unprotected.apk",
-  "locales": ["bg", "en", "es"],
+  "locales": [
+    "bg",
+    "en",
+    "es"
+  ],
   "primary_locale": "bg",
   "bulgarian": {
     "source": "qa-final-csv",
@@ -17,7 +21,10 @@
     "locale": "en",
     "when_bulgarian_is_missing": true
   },
-  "preserve_existing_locales": ["en", "es"],
+  "preserve_existing_locales": [
+    "en",
+    "es"
+  ],
   "translation_cache": {
     "enabled": true,
     "path": "faceforge-translations-cache.json",
@@ -27,5 +34,7 @@
     "launcher_name": "FaceForge GZ",
     "apk_artifact_name": "FaceForge",
     "artifact_retention_days": 30
-  }
+  },
+  "translation_method": "qa-final-bulgarian-csv+preserved-en-es-cache",
+  "machine_translation": false
 }

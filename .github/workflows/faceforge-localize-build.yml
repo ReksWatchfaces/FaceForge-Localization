@@ -178,7 +178,7 @@ jobs:
             faceforge-translations-v2-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}-
             faceforge-translations-v1-${{ hashFiles('FaceForge_2.29_unprotected.apk') }}
 
-      - name: Set up Python for offline translation
+      - name: Set up Python for localization
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -200,22 +200,6 @@ jobs:
           if len(rows) != report.get("rows") or not rows or any(not r.get("russian") or not r.get("bg","").strip() for r in rows):
               raise SystemExit("Bulgarian CSV is incomplete or contains empty translations")
           print(f"Verified {len(rows)} QA-passed Bulgarian translations.")
-          PY
-
-      - name: Install Argos Translate and language models
-        run: |
-          python -m pip install --upgrade pip argostranslate
-          python - <<'PY'
-          import argostranslate.package
-          argostranslate.package.update_package_index()
-          available = argostranslate.package.get_available_packages()
-          required = [('ru','en'), ('en','bg'), ('en','es')]
-          for source, target in required:
-              package = next((p for p in available if p.from_code == source and p.to_code == target), None)
-              if package is None:
-                  raise SystemExit(f"Missing Argos model {source}->{target}")
-              print(f"Installing {source}->{target}: {package.package_version}", flush=True)
-              argostranslate.package.install_from_path(package.download())
           PY
 
       - name: Check localization script syntax

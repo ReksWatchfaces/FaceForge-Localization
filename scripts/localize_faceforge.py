@@ -1,18 +1,8 @@
 #!/usr/bin/env python3
 # Reviewed terminology is enforced for every full BG/EN/ES build.
 # Rebuild trigger: verify complete FaceForge GZ localization package.
-import argparse, base64, json, pathlib, re, time, urllib.request, xml.etree.ElementTree as ET
-import argostranslate.translate
-# Argos/Stanza legacy tokenizer checkpoints use the pre-2.6 PyTorch serialization format.
-# The models are fetched from the official Argos model index.
-import torch
-_torch_load = torch.load
-def _argos_legacy_torch_load(*args, **kwargs):
-    kwargs["weights_only"] = False
-    return _torch_load(*args, **kwargs)
-torch.load = _argos_legacy_torch_load
+import argparse, base64, json, pathlib, re, xml.etree.ElementTree as ET
 
-LIBRE_ENDPOINTS = ("https://translate.lotigara.ru/translate", "https://lt.vern.cc/translate", "https://lt.psf.lt/translate", "https://translate.foxhaven.cyou/translate", "https://libretranslate.pussthecat.org/translate", "https://libretranslate.esmailelbob.xyz/translate", "https://translate.mentality.rip/translate", "https://translate.argosopentech.com/translate", "https://translate.terraprint.co/translate")
 LANGS = ("bg", "en", "es")
 MARKER = re.compile(r"FFLOC(\d{5})\s*[:：]?\s*")
 LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
@@ -21,105 +11,6 @@ PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0
 
 def smali_unquote(s):
     return json.loads(s)
-
-def protect(s):
-    saved = []
-    def repl(m):
-        token = f"FFPH{len(saved):04d}X"
-        saved.append((token, m.group(0)))
-        return token
-    return PLACEHOLDER.sub(repl, s), saved
-
-def unprotect(s, saved):
-    for token, value in saved:
-        s = s.replace(token, value)
-    return s
-
-def libre_batch(items, target):
-    prepared = []
-    saved = {}
-    for idx, source in items:
-        safe, tokens = protect(source)
-        prepared.append(safe)
-        saved[idx] = tokens
-    last_error = None
-    for endpoint in LIBRE_ENDPOINTS:
-        try:
-            body = json.dumps({"q": prepared, "source": "ru", "target": target, "format": "text"}).encode("utf-8")
-            req = urllib.request.Request(endpoint, data=body, headers={"Content-Type":"application/json","User-Agent":"FaceForge-Localization/1.0"})
-            with urllib.request.urlopen(req, timeout=90) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            translated = payload.get("translatedText")
-            if not isinstance(translated, list) or len(translated) != len(items):
-                raise RuntimeError(f"Unexpected batch response from {endpoint}: {str(payload)[:300]}")
-            return {idx: unprotect(value, saved[idx]) for (idx, _), value in zip(items, translated)}
-        except Exception as exc:
-            last_error = exc
-            print(f"Translation mirror {endpoint} unavailable: {exc}", flush=True)
-    raise RuntimeError(f"All LibreTranslate mirrors failed for {target}: {last_error}")
-
-def translate_all(strings, target, on_batch=None):
-    result = {}
-    batch_size = 24
-    batches = [list(enumerate(strings))[i:i+batch_size] for i in range(0, len(strings), batch_size)]
-    # Once every direct mirror has failed, stop retrying the same dead endpoints
-    # for all remaining batches and continue with the installed offline models.
-    libre_unavailable = False
-    for completed, batch in enumerate(batches, 1):
-        protected = {}
-        parts = []
-        for idx, source in batch:
-            safe, tokens = protect(source)
-            protected[idx] = tokens
-            parts.append(f"FFLOC{idx:05d} {safe}")
-        combined = "\n".join(parts)
-        if target == "bg" and not libre_unavailable:
-            try:
-                result.update(libre_batch(batch, target))
-                if completed % 5 == 0:
-                    print(f"{target}: direct translation completed {completed}/{len(batches)} batches", flush=True)
-                if on_batch:
-                    on_batch({idx: result[idx] for idx, _ in batch})
-                continue
-            except Exception as exc:
-                libre_unavailable = True
-                print(f"Direct RU->BG batch {completed} unavailable; disabling failed mirrors for remaining batches and using offline fallback: {exc}", flush=True)
-        # The installed models are ru->en and en->(bg|es), so translate in two hops.
-        intermediate = argostranslate.translate.translate(combined, "ru", "en")
-        translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
-        marker = re.compile(r"FFLOC(\d{5})")
-        matches = list(marker.finditer(translated))
-        expected = {idx for idx, _ in batch}
-        observed = [int(match.group(1)) for match in matches]
-        # Argos can occasionally rewrite marker digits. Accept a batch only if
-        # every marker is unique and belongs to this exact batch; otherwise
-        # retry each phrase independently instead of indexing an unknown key.
-        valid_markers = (len(matches) == len(batch)
-                         and len(set(observed)) == len(batch)
-                         and set(observed) == expected)
-        if valid_markers:
-            for pos, match in enumerate(matches):
-                finish = matches[pos+1].start() if pos+1 < len(matches) else len(translated)
-                value = translated[match.end():finish].strip()
-                idx = int(match.group(1))
-                if value:
-                    result[idx] = unprotect(value, protected[idx])
-        # If the tokenizer altered a marker, retry only this batch phrase by phrase.
-        if any(idx not in result for idx, _ in batch):
-            for idx, source in batch:
-                if idx in result:
-                    continue
-                safe, tokens = protect(source)
-                intermediate = argostranslate.translate.translate(safe, "ru", "en")
-                value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
-                result[idx] = unprotect(value, tokens)
-        if on_batch:
-            on_batch({idx: result[idx] for idx, _ in batch if idx in result})
-        if completed % 5 == 0:
-            print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
-    if len(result) != len(strings) or any(not v for v in result.values()):
-        raise RuntimeError(f"Incomplete {target} translation: {len(result)}/{len(strings)}")
-    return result
 
 def main():
     ap = argparse.ArgumentParser()
@@ -221,21 +112,12 @@ def main():
         # Refresh Bulgarian only when no QA-final CSV was supplied.
         missing = [source for source in strings if not known.get(source)]
         if missing:
-            print(f"Translating {len(missing)} uncached strings to {lang}...", flush=True)
-            def save_completed_batch(batch_values):
-                # Persist every completed batch so an interrupted Actions run
-                # never discards hours of already translated strings.
-                known.update({missing[i]: value for i, value in batch_values.items()})
-                cache[lang] = known
-                temporary_cache = cache_path.with_suffix(".tmp")
-                temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-                temporary_cache.replace(cache_path)
-            new_values = translate_all(missing, lang, on_batch=save_completed_batch)
-            known.update({source: new_values[i] for i, source in enumerate(missing)})
-            cache[lang] = known
-            cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
-        else:
-            print(f"Using cached {lang} translations for all {len(strings)} strings.", flush=True)
+            raise SystemExit(
+                f"Missing {len(missing)} existing {lang.upper()} translations in the saved cache. "
+                "Machine translation is disabled; restore the approved existing locale catalogue/cache "
+                "before building. No EN/ES strings were regenerated."
+            )
+        print(f"Preserving existing {lang.upper()} translations from cache: {len(strings)} strings.", flush=True)
         translations[lang] = {i: known[source] for i, source in enumerate(strings)}
     # Human-reviewed FaceForge terminology overrides. These are applied after
     # machine translation so known UI terms remain consistent in all locales.
