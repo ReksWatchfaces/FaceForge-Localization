@@ -14,7 +14,7 @@ LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*"
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
 PLACEHOLDER = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]')
 MAX_SOURCE_TOKENS = 420
-INFERENCE_BATCH_SIZE = 32
+INFERENCE_BATCH_SIZE = 64
 MODEL_CACHE = {}
 
 def smali_unquote(s):
@@ -44,7 +44,7 @@ def get_model(pair):
     if torch.cuda.is_available():
         model = model.to("cuda")
     else:
-        torch.set_num_threads(max(1, os.cpu_count() or 2))
+        torch.set_num_threads(min(4, max(1, os.cpu_count() or 2)))
     MODEL_CACHE[pair] = (tokenizer, model)
     return tokenizer, model
 
@@ -88,24 +88,33 @@ def split_long_text(text, tokenizer, max_tokens=MAX_SOURCE_TOKENS):
 
 def opus_translate_texts(texts, pair):
     tokenizer, model = get_model(pair)
-    all_chunks, owners = [], []
-    for idx, text in enumerate(texts):
-        parts = split_long_text(text, tokenizer)
-        all_chunks.extend(parts)
-        owners.extend([idx] * len(parts))
-    outputs = [""] * len(texts)
+    # Keep chunks from similarly sized inputs together. This avoids wasting CPU
+    # time padding every batch to its longest, unrelated string.
+    chunks = []
+    for owner, source in enumerate(texts):
+        for part in split_long_text(source, tokenizer):
+            token_count = len(tokenizer.encode(part, add_special_tokens=True))
+            chunks.append((token_count, owner, part))
+    chunks.sort(key=lambda item: item[0])
+    translated_chunks = [[] for _ in texts]
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    for offset in range(0, len(all_chunks), INFERENCE_BATCH_SIZE):
-        batch = all_chunks[offset:offset+INFERENCE_BATCH_SIZE]
-        encoded = tokenizer(batch, return_tensors="pt", padding=True, truncation=False)
+    total_batches = (len(chunks) + INFERENCE_BATCH_SIZE - 1) // INFERENCE_BATCH_SIZE
+    started = time.monotonic()
+    for offset in range(0, len(chunks), INFERENCE_BATCH_SIZE):
+        batch_no = offset // INFERENCE_BATCH_SIZE + 1
+        batch = chunks[offset:offset+INFERENCE_BATCH_SIZE]
+        source_texts = [item[2] for item in batch]
+        encoded = tokenizer(source_texts, return_tensors="pt", padding=True, truncation=False)
         if device == "cuda":
             encoded = {k: v.to(device) for k, v in encoded.items()}
         with torch.inference_mode():
             generated = model.generate(**encoded, num_beams=1, do_sample=False, max_new_tokens=512)
         decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
-        for owner, value in zip(owners[offset:offset+len(batch)], decoded):
-            outputs[owner] = (outputs[owner] + " " + value).strip()
-    return outputs
+        for (_, owner, _), value in zip(batch, decoded):
+            translated_chunks[owner].append((len(translated_chunks[owner]), value))
+        elapsed = max(time.monotonic() - started, 0.001)
+        print(f"OPUS-MT {pair}: {batch_no}/{total_batches} batches; {offset + len(batch)}/{len(chunks)} chunks; {elapsed:.1f}s elapsed", flush=True)
+    return [" ".join(value for _, value in sorted(parts)).strip() for parts in translated_chunks]
 
 def translate_all(strings, target, on_batch=None):
     """Only OPUS-MT. RU->EN, then EN->BG or EN->ES; cached per source string."""
@@ -114,6 +123,7 @@ def translate_all(strings, target, on_batch=None):
     for idx, source in enumerate(strings):
         pending.append((idx, source))
     batch_count = (len(pending) + INFERENCE_BATCH_SIZE - 1) // INFERENCE_BATCH_SIZE
+    translation_started = time.monotonic()
     for batch_no, offset in enumerate(range(0, len(pending), INFERENCE_BATCH_SIZE), 1):
         batch = pending[offset:offset+INFERENCE_BATCH_SIZE]
         originals = [source for _, source in batch]
@@ -132,7 +142,9 @@ def translate_all(strings, target, on_batch=None):
             result[idx] = unprotect(value, tokens)
         if on_batch:
             on_batch({idx: result[idx] for idx, _ in batch})
-        print(f"OPUS-MT {target}: {batch_no}/{batch_count} batches ({len(result)}/{len(strings)} strings)", flush=True)
+        elapsed = max(time.monotonic() - translation_started, 0.001)
+        rate = len(result) / elapsed * 60
+        print(f"OPUS-MT {target}: {batch_no}/{batch_count} batches ({len(result)}/{len(strings)} strings); {rate:.1f} strings/min", flush=True)
     if len(result) != len(strings) or any(not v for v in result.values()):
         raise RuntimeError(f"Incomplete OPUS-MT {target} translation: {len(result)}/{len(strings)}")
     return result
