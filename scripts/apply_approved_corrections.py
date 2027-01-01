@@ -52,7 +52,7 @@ def main():
     missing = sorted(set(corrections) - applied)
     if missing:
         raise SystemExit("Correction keys missing from existing APK asset: " + repr(missing))
-    asset.write_text("\\n".join(updated) + "\\n", encoding="ascii")
+    asset.write_text("\n".join(updated) + "\n", encoding="ascii")
     print(f"Applied {len(applied)} reviewed corrections; no translation model was run.")
 
 if __name__ == "__main__":
