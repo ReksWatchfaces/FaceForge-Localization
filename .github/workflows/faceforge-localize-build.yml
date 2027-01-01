@@ -91,9 +91,14 @@ jobs:
               if re.search(pattern, xml, flags=re.S):
                   xml = re.sub(pattern, element, xml, count=1, flags=re.S)
               else:
-                  xml = xml.replace("</resources>", f"    {element}\\n</resources>")
+                  xml = xml.replace("</resources>", f"    {element}\n</resources>")
               strings.write_text(xml, encoding="utf-8")
           print(f"Installed localized launcher label resource: {key}")
+          # Validate every generated Android resource XML before translation/build.
+          import xml.etree.ElementTree as ET
+          for resource in Path("decoded/res").glob("values*/strings.xml"):
+              ET.parse(resource)
+          print("Launcher string resources are valid XML")
           PY
 
       - name: Install and wire FaceForge launcher icon
