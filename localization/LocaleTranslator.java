@@ -60,27 +60,52 @@ public final class LocaleTranslator {
     /** Adds a compact, persistent language selector to the top-right of the app window. */
     public static void installLanguageSelector(Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        // Wait until FaceForge has finished creating its content view. The decor
+        // overlay used in the first test could be covered/replaced by the app UI.
         final View decor = activity.getWindow().getDecorView();
-        decor.post(() -> {
-            if (!(decor instanceof ViewGroup)) return;
-            ViewGroup root = (ViewGroup) decor;
-            if (root.findViewWithTag("faceforge-language-selector") != null) return;
-            TextView button = new TextView(activity);
-            button.setTag("faceforge-language-selector");
-            button.setTextColor(Color.WHITE);
-            button.setTextSize(12);
-            button.setGravity(Gravity.CENTER);
-            button.setPadding(dp(activity, 11), dp(activity, 7), dp(activity, 11), dp(activity, 7));
-            button.setElevation(dp(activity, 12));
-            button.setBackground(selectorBackground(activity));
-            button.setOnClickListener(v -> showLanguageDialog(activity));
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.RIGHT);
-            lp.setMargins(0, dp(activity, 42), dp(activity, 12), 0);
-            root.addView(button, lp);
-            updateLanguageButton(button);
-        });
+        decor.postDelayed(() -> attachLanguageSelector(activity, 0), 700);
+    }
+
+    private static void attachLanguageSelector(Activity activity, int attempt) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        View content = activity.findViewById(android.R.id.content);
+        if (!(content instanceof ViewGroup)) {
+            if (attempt < 8) activity.getWindow().getDecorView().postDelayed(
+                () -> attachLanguageSelector(activity, attempt + 1), 350);
+            return;
+        }
+        ViewGroup root = (ViewGroup) content;
+        View existing = root.findViewWithTag("faceforge-language-selector");
+        if (existing != null) {
+            existing.setVisibility(View.VISIBLE);
+            existing.bringToFront();
+            updateLanguageButton((TextView) existing);
+            return;
+        }
+
+        TextView button = new TextView(activity);
+        button.setTag("faceforge-language-selector");
+        button.setTextColor(Color.WHITE);
+        button.setTextSize(12);
+        button.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(activity, 10), dp(activity, 7), dp(activity, 10), dp(activity, 7));
+        button.setMinHeight(dp(activity, 36));
+        button.setElevation(dp(activity, 20));
+        button.setBackground(selectorBackground(activity));
+        button.setClickable(true);
+        button.setFocusable(true);
+        button.setVisibility(View.VISIBLE);
+        button.setOnClickListener(v -> showLanguageDialog(activity));
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP | Gravity.RIGHT);
+        lp.setMargins(0, dp(activity, 8), dp(activity, 10), 0);
+        root.addView(button, lp);
+        button.bringToFront();
+        updateLanguageButton(button);
+        root.invalidate();
     }
 
     private static int dp(Context context, int value) {
