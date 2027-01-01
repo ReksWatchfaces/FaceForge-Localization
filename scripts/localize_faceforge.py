@@ -108,34 +108,33 @@ def opus_translate_texts(texts, pair):
         if device == "cuda":
             encoded = {k: v.to(device) for k, v in encoded.items()}
         input_max_tokens = int(encoded["input_ids"].shape[1])
-        # Dynamic first-pass budget: short batches get a smaller decoder budget.
-        # Any sample that reaches its budget is retried with the safe full budget,
-        # so this optimization never silently truncates a translation.
+        # Dynamic first-pass budget for short batches. Samples reaching the
+        # budget are retried at the safe full limit; no result is silently cut.
         dynamic_budget = min(288, max(64, int(input_max_tokens * 1.5) + 32))
         with torch.inference_mode():
             generated = model.generate(**encoded, num_beams=1, do_sample=False, max_new_tokens=dynamic_budget)
+        decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
         eos_id = tokenizer.eos_token_id
         hit_limit = []
+        observed_lengths = []
         for i, row in enumerate(generated):
-            row_ids = row.tolist()
-            ended = eos_id is not None and eos_id in row_ids
-            # The decoder start token is included in generated.shape; reaching
-            # the full first-pass length without EOS is treated as a possible truncation.
-            if not ended and len(row_ids) >= dynamic_budget + 1:
+            ids = row.tolist()
+            eos_positions = [j for j, token_id in enumerate(ids) if token_id == eos_id] if eos_id is not None else []
+            first_eos = eos_positions[0] if eos_positions else None
+            observed_lengths.append(first_eos + 1 if first_eos is not None else len(ids))
+            if first_eos is None or first_eos >= dynamic_budget:
                 hit_limit.append(i)
         retry_count = len(hit_limit)
         if hit_limit:
             retry_inputs = {k: v[hit_limit] for k, v in encoded.items()}
             with torch.inference_mode():
                 retried = model.generate(**retry_inputs, num_beams=1, do_sample=False, max_new_tokens=288)
-            for index, row in zip(hit_limit, retried):
-                generated[index] = row
-        decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
-        output_max_tokens = max((int(row.ne(tokenizer.pad_token_id).sum().item()) for row in generated), default=0)
+            retried_texts = tokenizer.batch_decode(retried, skip_special_tokens=True)
+            for index, value in zip(hit_limit, retried_texts):
+                decoded[index] = value
         print(
-            f"OPUS-MT {pair}: input_max={input_max_tokens} tokens; "
-            f"dynamic_budget={dynamic_budget}; generated_max={output_max_tokens}; "
-            f"retried_full_budget={retry_count}/{len(generated)}",
+            f"OPUS-MT {pair}: input_max={input_max_tokens}; dynamic_budget={dynamic_budget}; "
+            f"generated_max={max(observed_lengths, default=0)}; retried_full_budget={retry_count}/{len(generated)}",
             flush=True,
         )
         for (_, owner, part_index, _), value in zip(batch, decoded):
