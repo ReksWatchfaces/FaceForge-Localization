@@ -103,6 +103,16 @@ jobs:
               argostranslate.package.install_from_path(package.download())
           PY
 
+      - name: Install approved BG EN ES icons as app assets
+        run: |
+          mkdir -p decoded/assets/locale-icons
+          cp localization/bg.png decoded/assets/locale-icons/bg.png
+          cp localization/eng.png decoded/assets/locale-icons/eng.png
+          cp localization/esp.png decoded/assets/locale-icons/esp.png
+          test -s decoded/assets/locale-icons/bg.png
+          test -s decoded/assets/locale-icons/eng.png
+          test -s decoded/assets/locale-icons/esp.png
+
       - name: Translate UI and patch locale-aware lookups
         run: |
           python scripts/localize_faceforge.py decoded
