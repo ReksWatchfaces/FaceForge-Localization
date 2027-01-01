@@ -92,9 +92,9 @@ def opus_translate_texts(texts, pair):
     # time padding every batch to its longest, unrelated string.
     chunks = []
     for owner, source in enumerate(texts):
-        for part in split_long_text(source, tokenizer):
+        for part_index, part in enumerate(split_long_text(source, tokenizer)):
             token_count = len(tokenizer.encode(part, add_special_tokens=True))
-            chunks.append((token_count, owner, part))
+            chunks.append((token_count, owner, part_index, part))
     chunks.sort(key=lambda item: item[0])
     translated_chunks = [[] for _ in texts]
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -103,15 +103,15 @@ def opus_translate_texts(texts, pair):
     for offset in range(0, len(chunks), INFERENCE_BATCH_SIZE):
         batch_no = offset // INFERENCE_BATCH_SIZE + 1
         batch = chunks[offset:offset+INFERENCE_BATCH_SIZE]
-        source_texts = [item[2] for item in batch]
+        source_texts = [item[3] for item in batch]
         encoded = tokenizer(source_texts, return_tensors="pt", padding=True, truncation=False)
         if device == "cuda":
             encoded = {k: v.to(device) for k, v in encoded.items()}
         with torch.inference_mode():
             generated = model.generate(**encoded, num_beams=1, do_sample=False, max_new_tokens=512)
         decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
-        for (_, owner, _), value in zip(batch, decoded):
-            translated_chunks[owner].append((len(translated_chunks[owner]), value))
+        for (_, owner, part_index, _), value in zip(batch, decoded):
+            translated_chunks[owner].append((part_index, value))
         elapsed = max(time.monotonic() - started, 0.001)
         print(f"OPUS-MT {pair}: {batch_no}/{total_batches} batches; {offset + len(batch)}/{len(chunks)} chunks; {elapsed:.1f}s elapsed", flush=True)
     return [" ".join(value for _, value in sorted(parts)).strip() for parts in translated_chunks]
