@@ -177,6 +177,32 @@ def translate_all(strings, target, on_batch=None):
             english = [ENGLISH_CACHE[source] for source in safe_texts]
             pair = "en-bg" if target == "bg" else "en-es"
             translated = opus_translate_texts(english, pair)
+        # OPUS can occasionally return an empty hypothesis for an otherwise
+        # valid input. Retry only those items individually with a conservative
+        # full generation budget; never cache an empty translation as complete.
+        empty_positions = [i for i, value in enumerate(translated) if not value or not value.strip()]
+        if empty_positions:
+            pair = "ru-en" if target == "en" else ("en-bg" if target == "bg" else "en-es")
+            for retry_index in empty_positions:
+                source_text = safe_texts[retry_index] if target == "en" else english[retry_index]
+                tokenizer, model = get_model(pair)
+                encoded_one = tokenizer([source_text], return_tensors="pt", padding=True, truncation=False)
+                if torch.cuda.is_available():
+                    encoded_one = {k: v.to("cuda") for k, v in encoded_one.items()}
+                with torch.inference_mode():
+                    retry_output = model.generate(
+                        **encoded_one, num_beams=2, do_sample=False, max_new_tokens=288,
+                        early_stopping=True
+                    )
+                retry_text = tokenizer.batch_decode(retry_output, skip_special_tokens=True)[0].strip()
+                if retry_text:
+                    translated[retry_index] = retry_text
+                    print(f"OPUS-MT {target}: recovered empty result for item {offset + retry_index + 1}", flush=True)
+                else:
+                    raise RuntimeError(
+                        f"OPUS-MT {target}: empty translation after individual retry "
+                        f"for item {offset + retry_index + 1}"
+                    )
         for (idx, _), value, tokens in zip(batch, translated, saved_tokens):
             result[idx] = unprotect(value, tokens)
         if on_batch:
