@@ -113,7 +113,10 @@ public final class LocaleTranslator {
         if (normalized.equals("создание, конвертирование и ввод часов в одно касание")
                 || normalized.equals("создание, конвертирование и установка циферблатов в одно касание")
                 || normalized.equals("създайте, превьрнете и поставете на часовника в докосване")
+                || normalized.equals("създайте, превърнете и поставете на часовника в докосване")
+                || normalized.equals("създайте, превьрнете и поставете на часовника с едно докосване")
                 || normalized.equals("създайте, превърнете и поставете на часовника с едно докосване")
+                || normalized.equals("създайте, превьрнете и поставете на часовника в докосване. създаване, конвертиране и въвеждане на часовника с едно докосване.")
                 || normalized.equals("създаване, конвертиране и въвеждане на часовника с едно докосване")
                 || normalized.equals("създаване, конвертиране и инсталиране на циферблати с едно докосване")
                 || normalized.equals("create, convert and install watch faces with one touch")
@@ -274,6 +277,9 @@ public final class LocaleTranslator {
             root.addView(telegram,tp);
 
             telegram.setOnClickListener(v -> openTelegram(activity,"https://t.me/SamsungGalaxywatchBulgaria"));
+            // The original APK exposes the author label as "Sheriff79".
+            // Make that label open the same official Telegram community link.
+            root.post(() -> wireSheriffTelegramLinks(root, activity));
             final float touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
             telegram.setOnTouchListener(new View.OnTouchListener() {
                 private float downRawX, downRawY;
@@ -315,6 +321,27 @@ public final class LocaleTranslator {
                 }
             });
         });
+    }
+
+    private static void wireSheriffTelegramLinks(View view, Activity activity) {
+        if (view == null) return;
+        if (view instanceof TextView) {
+            CharSequence text = ((TextView) view).getText();
+            CharSequence description = view.getContentDescription();
+            String label = (text == null ? "" : text.toString()) + " " +
+                (description == null ? "" : description.toString());
+            if (label.toLowerCase(Locale.ROOT).contains("sheriff79")) {
+                view.setClickable(true);
+                view.setOnClickListener(v ->
+                    openTelegram(activity, "https://t.me/SamsungGalaxywatchBulgaria"));
+            }
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                wireSheriffTelegramLinks(group.getChildAt(i), activity);
+            }
+        }
     }
 
     private static android.graphics.drawable.Drawable roundButton() {
