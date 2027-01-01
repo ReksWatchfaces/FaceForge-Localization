@@ -9,10 +9,10 @@ MODELS = {
     "en-bg": "Helsinki-NLP/opus-mt-en-bg",
     "en-es": "Helsinki-NLP/opus-mt-en-es",
 }
-MARKER = re.compile(r"FFLOC(\\d{5})\\s*[:：]?\\s*")
-LITERAL = re.compile(r'const-string(?:/jumbo)?\\s+([vp]\\d+),\\s*("(?:\\.|[^"\\\\])*")')
+MARKER = re.compile(r"FFLOC(\d{5})\s*[:：]?\s*")
+LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
-PLACEHOLDER = re.compile(r'%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]|\\{[A-Za-z0-9_.-]+\\}|\\[nrt]')
+PLACEHOLDER = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]')
 MAX_SOURCE_TOKENS = 420
 INFERENCE_BATCH_SIZE = 32
 MODEL_CACHE = {}
@@ -52,7 +52,7 @@ def split_long_text(text, tokenizer, max_tokens=MAX_SOURCE_TOKENS):
     """Split long strings at sentence/word boundaries before OPUS tokenization."""
     if len(tokenizer.encode(text, add_special_tokens=True)) <= max_tokens:
         return [text]
-    sentences = re.split(r'(?<=[.!?。！？])\\s+', text)
+    sentences = re.split(r'(?<=[.!?。！？])\s+', text)
     chunks, current = [], ""
     for sentence in sentences:
         sentence = sentence.strip()
