@@ -1,0 +1,38 @@
+name: Full Bulgarian retranslation of FaceForge UI
+on:
+  push:
+    branches: [opus-mt-full-test]
+    paths:
+      - '.github/workflows/retranslate-faceforge-bg.yml'
+      - 'tests/opus_mt_full_test.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  retranslate-bg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install Apktool
+        run: curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+      - name: Decode original FaceForge APK
+        run: |
+          test -s FaceForge_2.29_unprotected.apk
+          java -jar apktool.jar d -f FaceForge_2.29_unprotected.apk -o decoded
+          test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
+      - name: Install Bulgarian OPUS-MT runtime
+        run: python -m pip install --upgrade pip torch transformers sentencepiece sacremoses
+      - name: Translate every extracted UI string anew into Bulgarian
+        run: python tests/opus_mt_full_test.py decoded --out faceforge-bg-full-retranslation --batch-size 8 --languages bg
+      - name: Upload complete Bulgarian retranslation for semantic review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-Bulgarian-Full-Retranslation
+          path: faceforge-bg-full-retranslation/
+          if-no-files-found: error
+          retention-days: 30
