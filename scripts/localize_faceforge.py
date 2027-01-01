@@ -108,11 +108,36 @@ def opus_translate_texts(texts, pair):
         if device == "cuda":
             encoded = {k: v.to(device) for k, v in encoded.items()}
         input_max_tokens = int(encoded["input_ids"].shape[1])
+        # Dynamic first-pass budget: short batches get a smaller decoder budget.
+        # Any sample that reaches its budget is retried with the safe full budget,
+        # so this optimization never silently truncates a translation.
+        dynamic_budget = min(288, max(64, int(input_max_tokens * 1.5) + 32))
         with torch.inference_mode():
-            generated = model.generate(**encoded, num_beams=1, do_sample=False, max_new_tokens=288)
+            generated = model.generate(**encoded, num_beams=1, do_sample=False, max_new_tokens=dynamic_budget)
+        eos_id = tokenizer.eos_token_id
+        hit_limit = []
+        for i, row in enumerate(generated):
+            row_ids = row.tolist()
+            ended = eos_id is not None and eos_id in row_ids
+            # The decoder start token is included in generated.shape; reaching
+            # the full first-pass length without EOS is treated as a possible truncation.
+            if not ended and len(row_ids) >= dynamic_budget + 1:
+                hit_limit.append(i)
+        retry_count = len(hit_limit)
+        if hit_limit:
+            retry_inputs = {k: v[hit_limit] for k, v in encoded.items()}
+            with torch.inference_mode():
+                retried = model.generate(**retry_inputs, num_beams=1, do_sample=False, max_new_tokens=288)
+            for index, row in zip(hit_limit, retried):
+                generated[index] = row
         decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
-        output_max_tokens = int(generated.shape[1])
-        print(f"OPUS-MT {pair}: input_max={input_max_tokens} tokens; generated_max={output_max_tokens} tokens", flush=True)
+        output_max_tokens = max((int(row.ne(tokenizer.pad_token_id).sum().item()) for row in generated), default=0)
+        print(
+            f"OPUS-MT {pair}: input_max={input_max_tokens} tokens; "
+            f"dynamic_budget={dynamic_budget}; generated_max={output_max_tokens}; "
+            f"retried_full_budget={retry_count}/{len(generated)}",
+            flush=True,
+        )
         for (_, owner, part_index, _), value in zip(batch, decoded):
             translated_chunks[owner].append((part_index, value))
         elapsed = max(time.monotonic() - started, 0.001)
