@@ -16,9 +16,9 @@ from pathlib import Path
 import torch
 from transformers import MarianMTModel, MarianTokenizer
 
-PLACEHOLDER = re.compile(r"%(?:\\d+\\$)?[-+# 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]|\\{[A-Za-z0-9_.-]+\\}|\\\\[nrt]")
-SENTENCE_END = re.compile(r"(?<=[.!?。！？])\\s+")
-WORD = re.compile(r"\\S+")
+PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-+# 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]")
+SENTENCE_END = re.compile(r"(?<=[.!?。！？])\s+")
+WORD = re.compile(r"\S+")
 
 
 def split_long_text(text, tokenizer, max_tokens):
@@ -26,7 +26,7 @@ def split_long_text(text, tokenizer, max_tokens):
     text = (text or "").strip()
     if not text:
         return [""]
-    paragraphs = re.split(r"(\\n\\s*\\n)", text)
+    paragraphs = re.split(r"(\n\s*\n)", text)
     units = []
     for para in paragraphs:
         if not para.strip():
@@ -52,7 +52,7 @@ def split_long_text(text, tokenizer, max_tokens):
     # Merge adjacent small units back together while remaining under the model limit.
     chunks, current = [], ""
     for unit in units:
-        candidate = current + unit if (not current or unit.startswith("\\n")) else current + " " + unit
+        candidate = current + unit if (not current or unit.startswith("\n")) else current + " " + unit
         if current and len(tokenizer(candidate, add_special_tokens=True)["input_ids"]) > max_tokens:
             chunks.append(current.strip())
             current = unit
