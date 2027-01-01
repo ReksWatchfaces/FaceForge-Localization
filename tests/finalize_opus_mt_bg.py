@@ -25,7 +25,7 @@ def issues(src,dst):
         out.append("repeated_word")
     if re.search(r'(?iu)([А-Яа-я])\1{4,}', dst):
         out.append("repeated_letter")
-    if len(dst)>35 and re.search(r'\b(?:который|которая|которые|является|нажмите|выберите|открыть|сохранить|удалить|настройки|пожалуйста|введите|перейдите)\b',dst,re.I):
+    if len(dst)>35 and re.search(r'\b(?:который|которая|которые|является|нажмите|выберите|открыть|сохранить|удалить|пожалуйста|введите|перейдите)\b',dst,re.I):
         out.append("russian_residue")
     if re.search(r'\b([\w]+)(?:\s+\1){2,}\b',dst,re.I): out.append("repeated_word")
     if collections.Counter(PH.findall(src))!=collections.Counter(PH.findall(dst)): out.append("placeholder_mismatch")
