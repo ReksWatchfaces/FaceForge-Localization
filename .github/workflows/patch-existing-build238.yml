@@ -86,6 +86,20 @@ jobs:
                   path.write_text(updated, encoding="utf-8")
                   changed += count
           print(f"Redirected {changed} legacy 4PDA URL(s); floating button code was not edited.")
+          # Replace the screenshot/author watermark in decoded text resources and smali.
+          author_changed = 0
+          for path in root.rglob("*"):
+              if not path.is_file() or path.suffix.lower() not in {".smali", ".xml", ".json", ".txt", ".html", ".properties", ".java", ".kt"}:
+                  continue
+              try:
+                  original = path.read_text(encoding="utf-8")
+              except (UnicodeDecodeError, OSError):
+                  continue
+              updated, count = re.subn(r"(?<![A-Za-z0-9])Sheriff79(?![A-Za-z0-9])", "Georgi Zahariev", original)
+              if count:
+                  path.write_text(updated, encoding="utf-8")
+                  author_changed += count
+          print(f"Replaced {author_changed} Sheriff79 author labels with Georgi Zahariev.")
           PY
 
       - name: Verify corrected entries in the existing locale catalogue
