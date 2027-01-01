@@ -234,7 +234,8 @@ jobs:
       - name: Translate Bulgarian from approved English with OPUS-MT EN to BG
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "torch" "transformers==4.44.2" "sentencepiece>=0.2.0" "sacremoses>=0.1.1"
+          python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.5.1+cpu"
+          python -m pip install "transformers==4.44.2" "sentencepiece>=0.2.0" "sacremoses>=0.1.1"
           python scripts/translate_en_to_bg.py --input en-es-approved/faceforge-localization-review.csv --output bg-en-input/opus-mt-en-bg.csv
           test -s bg-en-input/opus-mt-en-bg.csv
           python - <<'PY'
