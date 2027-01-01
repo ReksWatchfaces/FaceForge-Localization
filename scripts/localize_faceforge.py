@@ -3,7 +3,7 @@ import argparse, base64, csv, json, os, pathlib, re, time
 import torch
 from transformers import MarianMTModel, MarianTokenizer
 
-LANGS = ("bg", "en", "es")
+LANGS = ("en", "bg", "es")
 MODELS = {
     "ru-en": "Helsinki-NLP/opus-mt-ru-en",
     "en-bg": "Helsinki-NLP/opus-mt-en-bg",
@@ -16,6 +16,8 @@ PLACEHOLDER = re.compile(r'%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0
 MAX_SOURCE_TOKENS = 220
 INFERENCE_BATCH_SIZE = 128
 MODEL_CACHE = {}
+# Shared RU->EN results: translate each source once, then reuse for BG and ES.
+ENGLISH_CACHE = {}
 
 def smali_unquote(s):
     return json.loads(s)
@@ -160,10 +162,19 @@ def translate_all(strings, target, on_batch=None):
             safe, tokens = protect(source)
             safe_texts.append(safe)
             saved_tokens.append(tokens)
-        english = opus_translate_texts(safe_texts, "ru-en")
         if target == "en":
+            english = opus_translate_texts(safe_texts, "ru-en")
+            ENGLISH_CACHE.update(zip(safe_texts, english))
             translated = english
         else:
+            # RU->EN is common to both target languages. Reuse the completed
+            # English stage instead of running the same OPUS model three times.
+            missing_positions = [i for i, source in enumerate(safe_texts) if source not in ENGLISH_CACHE]
+            if missing_positions:
+                missing_sources = [safe_texts[i] for i in missing_positions]
+                missing_english = opus_translate_texts(missing_sources, "ru-en")
+                ENGLISH_CACHE.update(zip(missing_sources, missing_english))
+            english = [ENGLISH_CACHE[source] for source in safe_texts]
             pair = "en-bg" if target == "bg" else "en-es"
             translated = opus_translate_texts(english, pair)
         for (idx, _), value, tokens in zip(batch, translated, saved_tokens):
@@ -242,6 +253,9 @@ def main():
     if cache.get("_engine") != "opus-mt-v1":
         cache = {"_engine": "opus-mt-v1"}
     translations = {}
+    # Rehydrate shared English translations from the persistent cache before
+    # processing BG/ES, including when the EN cache is already complete.
+    ENGLISH_CACHE.update(cache.get("en", {}))
     for lang in LANGS:
         known = cache.get(lang, {})
         # Refresh Bulgarian only: previous cached translations need correction.
