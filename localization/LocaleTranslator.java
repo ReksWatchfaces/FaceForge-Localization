@@ -75,6 +75,12 @@ public final class LocaleTranslator {
         // Correct known FaceForge home-screen labels without changing the existing
         // translation catalogue or already translated strings.
         String normalized = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        if (normalized.equals("инструкция") || normalized.equals("инструкции")
+                || normalized.equals("руководство") || normalized.equals("помощь")) {
+            if ("bg".equals(lang)) return "Инструкции";
+            if ("es".equals(lang)) return "Instrucciones";
+            return "Instructions";
+        }
         if (normalized.equals("мой номер") || normalized.equals("мой циферблат")
                 || normalized.equals("my number") || normalized.equals("my dial")) {
             if ("bg".equals(lang)) return "Моят циферблат";
