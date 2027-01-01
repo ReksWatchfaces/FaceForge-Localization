@@ -125,10 +125,11 @@ def translate_all(strings, target, on_batch=None):
     pending = []
     # Bulgarian spelling is identical for this common UI label; OPUS-MT
     # sometimes returns an empty sequence for this one-word source.
-    manual = {"График": "График"} if target == "bg" else {}
+    manual = {"График": "График", "Ещё": "Още"} if target == "bg" else {}
     for idx, source in enumerate(strings):
-        if source in manual:
-            result[idx] = manual[source]
+        manual_source = source.strip()
+        if manual_source in manual:
+            result[idx] = manual[manual_source]
         else:
             pending.append((idx, source))
     batch_count = (len(pending) + INFERENCE_BATCH_SIZE - 1) // INFERENCE_BATCH_SIZE
