@@ -264,6 +264,10 @@ def main():
     for source, values in reviewed.items():
         if source in strings:
             for column, lang in enumerate(LANGS):
+                # The QA-final CSV is authoritative for Bulgarian; keep the
+                # existing reviewed overrides for EN/ES only.
+                if lang == "bg" and args.bg_final_csv:
+                    continue
                 translations[lang][strings.index(source)] = values[column]
     # Runtime lookup uses ASCII-only Java Properties: base64(Russian)=base64(BG),base64(EN),base64(ES)
     assets = root / "assets"
