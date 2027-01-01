@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-import argparse, base64, json, pathlib, re, time, urllib.request, xml.etree.ElementTree as ET
-import argostranslate.translate
-# Argos/Stanza legacy tokenizer checkpoints use the pre-2.6 PyTorch serialization format.
-# The models are fetched from the official Argos model index.
+import argparse, base64, csv, json, os, pathlib, re, time
 import torch
-_torch_load = torch.load
-def _argos_legacy_torch_load(*args, **kwargs):
-    kwargs["weights_only"] = False
-    return _torch_load(*args, **kwargs)
-torch.load = _argos_legacy_torch_load
+from transformers import MarianMTModel, MarianTokenizer
 
-LIBRE_ENDPOINTS = ("https://translate.lotigara.ru/translate", "https://lt.vern.cc/translate", "https://lt.psf.lt/translate", "https://translate.foxhaven.cyou/translate", "https://libretranslate.pussthecat.org/translate", "https://libretranslate.esmailelbob.xyz/translate", "https://translate.mentality.rip/translate", "https://translate.argosopentech.com/translate", "https://translate.terraprint.co/translate")
 LANGS = ("bg", "en", "es")
-MARKER = re.compile(r"FFLOC(\d{5})\s*[:：]?\s*")
-LITERAL = re.compile(r'const-string(?:/jumbo)?\s+([vp]\d+),\s*("(?:\\.|[^"\\])*")')
+MODELS = {
+    "ru-en": "Helsinki-NLP/opus-mt-ru-en",
+    "en-bg": "Helsinki-NLP/opus-mt-en-bg",
+    "en-es": "Helsinki-NLP/opus-mt-en-es",
+}
+MARKER = re.compile(r"FFLOC(\\d{5})\\s*[:：]?\\s*")
+LITERAL = re.compile(r'const-string(?:/jumbo)?\\s+([vp]\\d+),\\s*("(?:\\\\.|[^"\\\\])*")')
 CYRILLIC = re.compile(r"[А-Яа-яЁё]")
-PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[a-zA-Z]|\{[A-Za-z0-9_.-]+\}|\\[nrt]")
+PLACEHOLDER = re.compile(r'%(?:\\d+\\$)?[-#+ 0,(]*\\d*(?:\\.\\d+)?[a-zA-Z]|\\{[A-Za-z0-9_.-]+\\}|\\\\[nrt]')
+MAX_SOURCE_TOKENS = 420
+INFERENCE_BATCH_SIZE = 32
+MODEL_CACHE = {}
 
 def smali_unquote(s):
     return json.loads(s)
@@ -26,97 +26,115 @@ def protect(s):
         token = f"FFPH{len(saved):04d}X"
         saved.append((token, m.group(0)))
         return token
-    return PLACEHOLDER.sub(repl, s), saved
+    return PLACEHOLDER.sub(repl, s)
 
 def unprotect(s, saved):
     for token, value in saved:
         s = s.replace(token, value)
     return s
 
-def libre_batch(items, target):
-    prepared = []
-    saved = {}
-    for idx, source in items:
-        safe, tokens = protect(source)
-        prepared.append(safe)
-        saved[idx] = tokens
-    last_error = None
-    for endpoint in LIBRE_ENDPOINTS:
-        try:
-            body = json.dumps({"q": prepared, "source": "ru", "target": target, "format": "text"}).encode("utf-8")
-            req = urllib.request.Request(endpoint, data=body, headers={"Content-Type":"application/json","User-Agent":"FaceForge-Localization/1.0"})
-            with urllib.request.urlopen(req, timeout=90) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-            translated = payload.get("translatedText")
-            if not isinstance(translated, list) or len(translated) != len(items):
-                raise RuntimeError(f"Unexpected batch response from {endpoint}: {str(payload)[:300]}")
-            return {idx: unprotect(value, saved[idx]) for (idx, _), value in zip(items, translated)}
-        except Exception as exc:
-            last_error = exc
-            print(f"Translation mirror {endpoint} unavailable: {exc}", flush=True)
-    raise RuntimeError(f"All LibreTranslate mirrors failed for {target}: {last_error}")
+def get_model(pair):
+    if pair in MODEL_CACHE:
+        return MODEL_CACHE[pair]
+    model_name = MODELS[pair]
+    print(f"Loading OPUS-MT {pair}: {model_name}", flush=True)
+    tokenizer = MarianTokenizer.from_pretrained(model_name, use_fast=True)
+    model = MarianMTModel.from_pretrained(model_name)
+    model.eval()
+    if torch.cuda.is_available():
+        model = model.to("cuda")
+    else:
+        torch.set_num_threads(max(1, os.cpu_count() or 2))
+    MODEL_CACHE[pair] = (tokenizer, model)
+    return tokenizer, model
+
+def split_long_text(text, tokenizer, max_tokens=MAX_SOURCE_TOKENS):
+    """Split long strings at sentence/word boundaries before OPUS tokenization."""
+    if len(tokenizer.encode(text, add_special_tokens=True)) <= max_tokens:
+        return [text]
+    sentences = re.split(r'(?<=[.!?。！？])\\s+', text)
+    chunks, current = [], ""
+    for sentence in sentences:
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        candidate = (current + " " + sentence).strip()
+        if len(tokenizer.encode(candidate, add_special_tokens=True)) <= max_tokens:
+            current = candidate
+            continue
+        if current:
+            chunks.append(current)
+            current = ""
+        words = sentence.split()
+        piece = ""
+        for word in words:
+            candidate = (piece + " " + word).strip()
+            if len(tokenizer.encode(candidate, add_special_tokens=True)) <= max_tokens:
+                piece = candidate
+            else:
+                if piece:
+                    chunks.append(piece)
+                piece = word
+                if len(tokenizer.encode(piece, add_special_tokens=True)) > max_tokens:
+                    # Extremely long unbroken token: tokenizer truncation is avoided
+                    # by splitting the raw text into bounded character windows.
+                    for offset in range(0, len(piece), 300):
+                        chunks.append(piece[offset:offset+300])
+                    piece = ""
+        current = piece
+    if current:
+        chunks.append(current)
+    return chunks or [text[:1000]]
+
+def opus_translate_texts(texts, pair):
+    tokenizer, model = get_model(pair)
+    all_chunks, owners = [], []
+    for idx, text in enumerate(texts):
+        parts = split_long_text(text, tokenizer)
+        all_chunks.extend(parts)
+        owners.extend([idx] * len(parts))
+    outputs = [""] * len(texts)
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    for offset in range(0, len(all_chunks), INFERENCE_BATCH_SIZE):
+        batch = all_chunks[offset:offset+INFERENCE_BATCH_SIZE]
+        encoded = tokenizer(batch, return_tensors="pt", padding=True, truncation=False)
+        if device == "cuda":
+            encoded = {k: v.to(device) for k, v in encoded.items()}
+        with torch.inference_mode():
+            generated = model.generate(**encoded, num_beams=1, do_sample=False, max_new_tokens=512)
+        decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
+        for owner, value in zip(owners[offset:offset+len(batch)], decoded):
+            outputs[owner] = (outputs[owner] + " " + value).strip()
+    return outputs
 
 def translate_all(strings, target, on_batch=None):
+    """Only OPUS-MT. RU->EN, then EN->BG or EN->ES; cached per source string."""
     result = {}
-    batch_size = 24
-    batches = [list(enumerate(strings))[i:i+batch_size] for i in range(0, len(strings), batch_size)]
-    # Once every direct mirror has failed, stop retrying the same dead endpoints
-    # for all remaining batches and continue with the installed offline models.
-    libre_unavailable = False
-    for completed, batch in enumerate(batches, 1):
-        protected = {}
-        parts = []
-        for idx, source in batch:
+    pending = []
+    for idx, source in enumerate(strings):
+        pending.append((idx, source))
+    batch_count = (len(pending) + INFERENCE_BATCH_SIZE - 1) // INFERENCE_BATCH_SIZE
+    for batch_no, offset in enumerate(range(0, len(pending), INFERENCE_BATCH_SIZE), 1):
+        batch = pending[offset:offset+INFERENCE_BATCH_SIZE]
+        originals = [source for _, source in batch]
+        safe_texts, saved_tokens = [], []
+        for source in originals:
             safe, tokens = protect(source)
-            protected[idx] = tokens
-            parts.append(f"FFLOC{idx:05d} {safe}")
-        combined = "\n".join(parts)
-        if target == "bg" and not libre_unavailable:
-            try:
-                result.update(libre_batch(batch, target))
-                if completed % 5 == 0:
-                    print(f"{target}: direct translation completed {completed}/{len(batches)} batches", flush=True)
-                if on_batch:
-                    on_batch({idx: result[idx] for idx, _ in batch})
-                continue
-            except Exception as exc:
-                libre_unavailable = True
-                print(f"Direct RU->BG batch {completed} unavailable; disabling failed mirrors for remaining batches and using offline fallback: {exc}", flush=True)
-        # The installed models are ru->en and en->(bg|es), so translate in two hops.
-        intermediate = argostranslate.translate.translate(combined, "ru", "en")
-        translated = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
-        marker = re.compile(r"FFLOC(\d{5})")
-        matches = list(marker.finditer(translated))
-        expected = {idx for idx, _ in batch}
-        observed = [int(match.group(1)) for match in matches]
-        # Argos can occasionally rewrite marker digits. Accept a batch only if
-        # every marker is unique and belongs to this exact batch; otherwise
-        # retry each phrase independently instead of indexing an unknown key.
-        valid_markers = (len(matches) == len(batch)
-                         and len(set(observed)) == len(batch)
-                         and set(observed) == expected)
-        if valid_markers:
-            for pos, match in enumerate(matches):
-                finish = matches[pos+1].start() if pos+1 < len(matches) else len(translated)
-                value = translated[match.end():finish].strip()
-                idx = int(match.group(1))
-                if value:
-                    result[idx] = unprotect(value, protected[idx])
-        # If the tokenizer altered a marker, retry only this batch phrase by phrase.
-        if any(idx not in result for idx, _ in batch):
-            for idx, source in batch:
-                if idx in result:
-                    continue
-                safe, tokens = protect(source)
-                intermediate = argostranslate.translate.translate(safe, "ru", "en")
-                value = intermediate if target == "en" else argostranslate.translate.translate(intermediate, "en", target)
-                result[idx] = unprotect(value, tokens)
+            safe_texts.append(safe)
+            saved_tokens.append(tokens)
+        english = opus_translate_texts(safe_texts, "ru-en")
+        if target == "en":
+            translated = english
+        else:
+            pair = "en-bg" if target == "bg" else "en-es"
+            translated = opus_translate_texts(english, pair)
+        for (idx, _), value, tokens in zip(batch, translated, saved_tokens):
+            result[idx] = unprotect(value, tokens)
         if on_batch:
-            on_batch({idx: result[idx] for idx, _ in batch if idx in result})
-        if completed % 5 == 0:
-            print(f"{target}: completed {completed}/{len(batches)} batches", flush=True)
+            on_batch({idx: result[idx] for idx, _ in batch})
+        print(f"OPUS-MT {target}: {batch_no}/{batch_count} batches ({len(result)}/{len(strings)} strings)", flush=True)
     if len(result) != len(strings) or any(not v for v in result.values()):
-        raise RuntimeError(f"Incomplete {target} translation: {len(result)}/{len(strings)}")
+        raise RuntimeError(f"Incomplete OPUS-MT {target} translation: {len(result)}/{len(strings)}")
     return result
 
 def main():
