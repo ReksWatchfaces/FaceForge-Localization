@@ -72,7 +72,7 @@ jobs:
           from pathlib import Path
           import re
           root = Path("decoded")
-          pattern = re.compile(r'(?i)(?:https?://)?(?:www\.)?4pda\.[A-Za-z0-9.-]+(?:/[^\s"\\]*)?')
+          pattern = re.compile(r'(?i)(?:(?:https?://)?(?:www\.)?(?:4pda\.[A-Za-z0-9.-]+|t\.me|telegram\.me|telegram\.dog)(?:/[^\s"\\]*)?)')
           changed = 0
           for path in root.rglob("*"):
               if not path.is_file() or path.suffix.lower() not in {".smali", ".xml", ".json", ".txt", ".html", ".properties"}:
@@ -81,11 +81,11 @@ jobs:
                   original = path.read_text(encoding="utf-8")
               except (UnicodeDecodeError, OSError):
                   continue
-              updated, count = pattern.subn("https://t.me/SamsungGalaxywatchBulgaria", original)
+              updated, count = pattern.subn("org.telegram.messenger.web", original)
               if count:
                   path.write_text(updated, encoding="utf-8")
                   changed += count
-          print(f"Redirected {changed} legacy 4PDA URL(s); floating button code was not edited.")
+          print(f"Replaced {changed} legacy 4PDA/Telegram URL(s) with org.telegram.messenger.web; floating button code was not edited.")
           # Replace the screenshot/author watermark in decoded text resources and smali.
           author_changed = 0
           for path in root.rglob("*"):
