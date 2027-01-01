@@ -172,7 +172,24 @@ def main():
     ap.add_argument("decoded", type=pathlib.Path)
     args = ap.parse_args()
     root = args.decoded
-    # Original application links are intentionally left byte-for-byte unchanged.
+    # Redirect legacy 4PDA links in the About section to the requested Telegram community.
+    # This is deliberately separate from LocaleTranslator's draggable floating button.
+    legacy_link = re.compile(r'(?i)(?:https?://)?(?:www\\.)?4pda\\.[A-Za-z0-9.-]+(?:/[^\\s"\\\\]*)?')
+    link_files = (".smali", ".xml", ".json", ".properties", ".txt", ".html")
+    replaced_links = 0
+    for path in root.rglob("*"):
+        if not path.is_file() or path.suffix.lower() not in link_files:
+            continue
+        try:
+            original = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        updated, count = legacy_link.subn("https://t.me/SamsungGalaxywatchBulgaria", original)
+        if count:
+            path.write_text(updated, encoding="utf-8")
+            replaced_links += count
+            print(f"Redirected {count} legacy 4PDA link(s) in {path}")
+    print(f"Total legacy 4PDA links redirected: {replaced_links}")
 
     package_root = root / "smali_classes2/ru/sheriff79/faceforge/ui"
     if not package_root.exists():
