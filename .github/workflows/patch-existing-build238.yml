@@ -70,7 +70,7 @@ jobs:
           from pathlib import Path
           import re
           root = Path("decoded")
-          pattern = re.compile(r'(?i)(?:https?://)?(?:www\\.)?4pda\\.[A-Za-z0-9.-]+(?:/[^\\s"\\\\]*)?')
+          pattern = re.compile(r'(?i)(?:https?://)?(?:www\.)?4pda\.[A-Za-z0-9.-]+(?:/[^\s"\\]*)?')
           changed = 0
           for path in root.rglob("*"):
               if not path.is_file() or path.suffix.lower() not in {".smali", ".xml", ".json", ".txt", ".html", ".properties"}:
