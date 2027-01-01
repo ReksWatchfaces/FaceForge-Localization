@@ -29,15 +29,15 @@ jobs:
         with:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: 52802114318
-          name: FaceForge
+          run-id: 53112225684
+          name: FaceForge-2.29-BG-EN-ES
           path: base-build
 
       - name: Verify base APK and localized workshop artwork
         run: |
-          test -s base-build/FaceForge.apk
-          unzip -t base-build/FaceForge.apk
-          sha256sum base-build/FaceForge.apk | tee base-apk-sha256.txt
+          test -s base-build/FaceForge-2.29-BG-EN-ES.apk
+          unzip -t base-build/FaceForge-2.29-BG-EN-ES.apk
+          sha256sum base-build/FaceForge-2.29-BG-EN-ES.apk | tee base-apk-sha256.txt
           test -s localization/bg.png
           test -s localization/eng.png
           test -s localization/esp.png
@@ -62,7 +62,7 @@ jobs:
       - name: Decode already translated APK (no translation step)
         run: |
           curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
-          java -jar apktool.jar d -f base-build/FaceForge.apk -o decoded
+          java -jar apktool.jar d -f base-build/FaceForge-2.29-BG-EN-ES.apk -o decoded
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
           unzip -l base-build/FaceForge.apk | grep -q 'classes4.dex'
