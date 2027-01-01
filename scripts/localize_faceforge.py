@@ -6,6 +6,7 @@ from transformers import MarianMTModel, MarianTokenizer
 LANGS = ("en", "bg", "es")
 MODELS = {
     "ru-en": "Helsinki-NLP/opus-mt-ru-en",
+    "ru-bg": "Helsinki-NLP/opus-mt-ru-bg",
     "en-bg": "Helsinki-NLP/opus-mt-en-bg",
     "en-es": "Helsinki-NLP/opus-mt-en-es",
 }
@@ -120,7 +121,7 @@ def opus_translate_texts(texts, pair):
     return [" ".join(value for _, value in sorted(parts)).strip() for parts in translated_chunks]
 
 def translate_all(strings, target, on_batch=None):
-    """Only OPUS-MT. RU->EN, then EN->BG or EN->ES; cached per source string."""
+    """OPUS-MT. Bulgarian uses direct RU->BG; English/Spanish use RU->EN pivot."""
     result = {}
     pending = []
     # Bulgarian spelling is identical for this common UI label; OPUS-MT
@@ -142,12 +143,12 @@ def translate_all(strings, target, on_batch=None):
             safe, tokens = protect(source)
             safe_texts.append(safe)
             saved_tokens.append(tokens)
-        english = opus_translate_texts(safe_texts, "ru-en")
-        if target == "en":
-            translated = english
+        if target == "bg":
+            # Prefer the dedicated Russian-to-Bulgarian model for UI strings.
+            translated = opus_translate_texts(safe_texts, "ru-bg")
         else:
-            pair = "en-bg" if target == "bg" else "en-es"
-            translated = opus_translate_texts(english, pair)
+            english = opus_translate_texts(safe_texts, "ru-en")
+            translated = english if target == "en" else opus_translate_texts(english, "en-es")
         for (idx, _), value, tokens in zip(batch, translated, saved_tokens):
             result[idx] = unprotect(value, tokens)
         if on_batch:
@@ -164,12 +165,18 @@ def translate_all(strings, target, on_batch=None):
         safe, saved = protect(source)
         recovered = ""
         for attempt in range(1, 4):
-            english_one = opus_translate_texts([safe], "ru-en")[0].strip()
-            if target == "en":
-                recovered = english_one
-            elif english_one:
-                pair = "en-bg" if target == "bg" else "en-es"
-                recovered = opus_translate_texts([english_one], pair)[0].strip()
+            if target == "bg":
+                recovered = opus_translate_texts([safe], "ru-bg")[0].strip()
+                if not recovered:
+                    english_one = opus_translate_texts([safe], "ru-en")[0].strip()
+                    if english_one:
+                        recovered = opus_translate_texts([english_one], "en-bg")[0].strip()
+            else:
+                english_one = opus_translate_texts([safe], "ru-en")[0].strip()
+                if target == "en":
+                    recovered = english_one
+                elif english_one:
+                    recovered = opus_translate_texts([english_one], "en-es")[0].strip()
             if recovered:
                 recovered = unprotect(recovered, saved)
                 print(f"Recovered empty {target} translation at index {idx} (attempt {attempt}).", flush=True)
@@ -252,8 +259,8 @@ def main():
         cache = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path.exists() else {}
     except Exception:
         cache = {}
-    if cache.get("_engine") != "opus-mt-v1":
-        cache = {"_engine": "opus-mt-v1"}
+    if cache.get("_engine") != "opus-mt-v2-ru-bg-direct":
+        cache = {"_engine": "opus-mt-v2-ru-bg-direct"}
     translations = {}
     for lang in LANGS:
         known = cache.get(lang, {})
@@ -266,7 +273,7 @@ def main():
                 # never discards hours of already translated strings.
                 known.update({missing[i]: value for i, value in batch_values.items()})
                 cache[lang] = known
-                cache["_engine"] = "opus-mt-v1"
+                cache["_engine"] = "opus-mt-v2-ru-bg-direct"
                 temporary_cache = cache_path.with_suffix(".tmp")
                 temporary_cache.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
                 temporary_cache.replace(cache_path)
