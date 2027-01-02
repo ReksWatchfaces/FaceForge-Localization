@@ -165,7 +165,13 @@ def main():
                 value = smali_unquote(m.group(2))
             except Exception:
                 continue
-            if CYRILLIC.search(value) or value in {"About App", "About application", "My Number"}:
+            if CYRILLIC.search(value) or value in {
+                "About App", "About application", "My Number",
+                "О.Приложение", "О приложение", "О приложении",
+                "von", "Superfat", "С sheriff's", "Fatty", "Стрелба", "Стрелци.", "Стрелци",
+                "Стрелки", "Стрелки.", "Digital", "Analog", "Цифров", "Цифровой",
+                "Night", "Squares", "Glowing", "Капката", "Капля"
+            }:
                 occurrences.append((path, line_no, m.group(1), value))
                 unique.add(value)
     strings = sorted(unique)
@@ -263,8 +269,12 @@ def main():
             if not super_call:
                 raise SystemExit(f"Could not locate Activity onCreate super call in {activity_file}")
             insert_at = method_start.start() + super_call.end()
-            calls = ("\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->installHomeFlagFrame(Landroid/app/Activity;)V"
-                     "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->showWelcome(Landroid/app/Activity;)V")
+            calls = (
+                "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->installHomeFlagFrame(Landroid/app/Activity;)V"
+                "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->installWorkshopTileFrame(Landroid/app/Activity;)V"
+                "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->installTelegramPromoBanner(Landroid/app/Activity;)V"
+                "\n    invoke-static/range {p0 .. p0}, Lru/sheriff79/faceforge/LocaleTranslator;->showWelcome(Landroid/app/Activity;)V"
+            )
             activity_text = activity_text[:insert_at] + calls + activity_text[insert_at:]
             activity_file.write_text(activity_text, encoding="utf-8")
         elif "LocaleTranslator;->installHomeFlagFrame" not in activity_text:
