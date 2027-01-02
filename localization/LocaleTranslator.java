@@ -324,13 +324,36 @@ public final class LocaleTranslator {
                     labels = new String[]{"🇧🇬  Български","🇬🇧  Английски","🇪🇸  Испански"};
                 }
                 String title = "bg".equals(phoneLang) ? "Език" : ("es".equals(phoneLang) ? "Idioma" : "Language");
-                new AlertDialog.Builder(activity).setTitle(title)
+                AlertDialog chooser = new AlertDialog.Builder(activity).setTitle(title)
                     .setItems(labels,(dialog,which)->{
                         selectedLanguage=codes[which];
                         activity.getSharedPreferences("faceforge_localization",Context.MODE_PRIVATE).edit().putString("selected_language",codes[which]).apply();
                         translations=null;
                         activity.recreate();
-                    }).show();
+                    }).create();
+                chooser.setOnShowListener(ignored -> {
+                    if (chooser.getWindow() != null) chooser.getWindow().setBackgroundDrawable(roundButton());
+                    TextView heading = chooser.findViewById(android.R.id.alertTitle);
+                    if (heading != null) {
+                        heading.setTextColor(Color.WHITE);
+                        heading.setTextSize(20);
+                        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+                    }
+                    android.widget.ListView options = chooser.getListView();
+                    options.setBackgroundColor(PANEL);
+                    options.setDivider(new android.graphics.drawable.ColorDrawable(Color.rgb(42, 68, 94)));
+                    options.setDividerHeight(Math.max(1, (int)(1*d)));
+                    for (int i=0; i<options.getChildCount(); i++) {
+                        View item = options.getChildAt(i);
+                        if (item instanceof TextView) {
+                            TextView label = (TextView)item;
+                            label.setTextColor(Color.WHITE);
+                            label.setTextSize(17);
+                            label.setPadding((int)(20*d), (int)(12*d), (int)(20*d), (int)(12*d));
+                        }
+                    }
+                });
+                chooser.show();
             });
 
             ImageView telegram = new ImageView(activity);
@@ -690,15 +713,58 @@ public final class LocaleTranslator {
         FlagFrame(Context c, String lang) { super(c); this.lang=lang; density=c.getResources().getDisplayMetrics().density; setWillNotDraw(false); }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            // The full-window Union Jack edge pattern creates distracting vertical
-            // strokes on English screens; keep the English UI clean.
-            if ("en".equals(lang)) return;
-            float t = Math.max(5*density, getResources().getDisplayMetrics().density*7);
-            float w=getWidth(), h=getHeight();
-            drawBand(canvas,0,0,w,t,lang);
-            drawBand(canvas,0,h-t,w,h,lang);
-            drawBand(canvas,0,t,t,h-t,lang);
-            drawBand(canvas,w-t,t,w,h-t,lang);
+            AccessibilityNodeInfo info = null;
+            try {
+                info = getRootView().createAccessibilityNodeInfo();
+                // Show a subtle full flag only on the home workshop screen.
+                if (findWorkshopBounds(info) != null) {
+                    drawSoftFlag(canvas, getWidth(), getHeight(), lang);
+                } else {
+                    float t = Math.max(5*density, getResources().getDisplayMetrics().density*7);
+                    float w=getWidth(), h=getHeight();
+                    drawBand(canvas,0,0,w,t,lang);
+                    drawBand(canvas,0,h-t,w,h,lang);
+                    drawBand(canvas,0,t,t,h-t,lang);
+                    drawBand(canvas,w-t,t,w,h-t,lang);
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (info != null) info.recycle();
+            }
+        }
+    }
+
+    private static void drawSoftFlag(Canvas canvas, float width, float height, String lang) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        if ("bg".equals(lang)) {
+            int[] colors = {Color.WHITE, Color.rgb(0,150,80), Color.rgb(210,25,40)};
+            p.setAlpha(24);
+            for (int i=0;i<3;i++) {
+                p.setColor(colors[i]);
+                canvas.drawRect(0, height*i/3f, width, height*(i+1)/3f, p);
+            }
+        } else if ("es".equals(lang)) {
+            int[] colors = {Color.rgb(190,20,35), Color.rgb(245,190,20), Color.rgb(190,20,35)};
+            float[] heights = {0.25f,0.5f,0.25f};
+            float y=0;
+            p.setAlpha(25);
+            for (int i=0;i<3;i++) {
+                float next=y+height*heights[i];
+                p.setColor(colors[i]);
+                canvas.drawRect(0,y,width,next,p);
+                y=next;
+            }
+        } else {
+            p.setColor(Color.rgb(15,35,105)); p.setAlpha(22);
+            canvas.drawRect(0,0,width,height,p);
+            p.setColor(Color.WHITE); p.setAlpha(25); p.setStrokeWidth(Math.max(5,height*0.10f));
+            canvas.drawLine(0,0,width,height,p); canvas.drawLine(width,0,0,height,p);
+            p.setColor(Color.rgb(205,25,45)); p.setAlpha(24); p.setStrokeWidth(Math.max(2,height*0.035f));
+            canvas.drawLine(0,0,width,height,p); canvas.drawLine(width,0,0,height,p);
+            p.setColor(Color.WHITE); p.setAlpha(30); p.setStrokeWidth(Math.max(8,width*0.12f));
+            canvas.drawLine(width/2f,0,width/2f,height,p); canvas.drawLine(0,height/2f,width,height/2f,p);
+            p.setColor(Color.rgb(205,25,45)); p.setAlpha(28); p.setStrokeWidth(Math.max(4,width*0.055f));
+            canvas.drawLine(width/2f,0,width/2f,height,p); canvas.drawLine(0,height/2f,width,height/2f,p);
         }
     }
 
