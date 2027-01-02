@@ -324,28 +324,51 @@ public final class LocaleTranslator {
                     labels = new String[]{"🇧🇬  Български","🇬🇧  Английски","🇪🇸  Испански"};
                 }
                 String title = "bg".equals(phoneLang) ? "Език" : ("es".equals(phoneLang) ? "Idioma" : "Language");
-                AlertDialog chooser = new AlertDialog.Builder(activity).setTitle(title)
-                    .setItems(labels,(dialog,which)->{
+                android.widget.ArrayAdapter<String> languageAdapter = new android.widget.ArrayAdapter<String>(
+                    activity, android.R.layout.simple_list_item_1, labels) {
+                    @Override public View getView(int position, View convertView, ViewGroup parent) {
+                        TextView row = convertView instanceof TextView ? (TextView)convertView : new TextView(activity);
+                        row.setText(getItem(position));
+                        row.setTextColor(Color.WHITE);
+                        row.setTextSize(15);
+                        row.setGravity(Gravity.CENTER_VERTICAL);
+                        row.setSingleLine(true);
+                        row.setMinHeight((int)(42*d));
+                        row.setPadding((int)(16*d), (int)(7*d), (int)(16*d), (int)(7*d));
+                        row.setBackgroundColor(Color.TRANSPARENT);
+                        return row;
+                    }
+                };
+                AlertDialog chooser = new AlertDialog.Builder(activity)
+                    .setTitle(title)
+                    .setAdapter(languageAdapter,(dialog,which)->{
+                        if (which < 0 || which >= codes.length) return;
                         selectedLanguage=codes[which];
-                        activity.getSharedPreferences("faceforge_localization",Context.MODE_PRIVATE).edit().putString("selected_language",codes[which]).apply();
+                        activity.getSharedPreferences("faceforge_localization",Context.MODE_PRIVATE)
+                            .edit().putString("selected_language",codes[which]).apply();
                         translations=null;
                         activity.recreate();
                     }).create();
                 chooser.setOnShowListener(ignored -> {
-                    if (chooser.getWindow() != null) chooser.getWindow().setBackgroundDrawable(roundButton());
+                    android.view.Window window = chooser.getWindow();
+                    if (window != null) {
+                        GradientDrawable menuBackground = new GradientDrawable();
+                        menuBackground.setColor(PANEL);
+                        menuBackground.setCornerRadius(16*d);
+                        menuBackground.setStroke(Math.max(1,(int)(1*d)), Color.rgb(55,91,125));
+                        window.setBackgroundDrawable(menuBackground);
+                        window.setLayout((int)(280*d), ViewGroup.LayoutParams.WRAP_CONTENT);
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+                        android.view.WindowManager.LayoutParams params = window.getAttributes();
+                        params.dimAmount = 0.55f;
+                        window.setAttributes(params);
+                    }
                     android.widget.ListView options = chooser.getListView();
                     options.setBackgroundColor(PANEL);
-                    options.setDivider(new android.graphics.drawable.ColorDrawable(Color.rgb(42, 68, 94)));
-                    options.setDividerHeight(Math.max(1, (int)(1*d)));
-                    for (int i=0; i<options.getChildCount(); i++) {
-                        View item = options.getChildAt(i);
-                        if (item instanceof TextView) {
-                            TextView label = (TextView)item;
-                            label.setTextColor(Color.WHITE);
-                            label.setTextSize(17);
-                            label.setPadding((int)(20*d), (int)(12*d), (int)(20*d), (int)(12*d));
-                        }
-                    }
+                    options.setDivider(new android.graphics.drawable.ColorDrawable(Color.rgb(42,68,94)));
+                    options.setDividerHeight(Math.max(1,(int)(1*d)));
+                    options.setPadding(0,(int)(5*d),0,(int)(5*d));
+                    options.setOverScrollMode(View.OVER_SCROLL_NEVER);
                 });
                 chooser.show();
             });
