@@ -1,0 +1,107 @@
+name: FaceForge GZ Build 239 candidate (Telegram preserved)
+
+on:
+  push:
+    branches: [faceforge-gz-build239]
+    paths:
+      - '.github/workflows/build239-candidate.yml'
+      - 'localization/approved-corrections.csv'
+      - 'scripts/apply_approved_corrections.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: faceforge-gz-build239
+  cancel-in-progress: true
+
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download translated Build 238 source artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: FaceForge-2.29-BG-EN-ES
+          run-id: 53180693651
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: source
+
+      - name: Verify source APK
+        run: |
+          set -euxo pipefail
+          test -s source/FaceForge-2.29-BG-EN-ES.apk
+          unzip -t source/FaceForge-2.29-BG-EN-ES.apk
+          sha256sum source/FaceForge-2.29-BG-EN-ES.apk | tee source-apk-sha256.txt
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK tools
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"
+          test -n "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Decode APK
+        run: |
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar d -f source/FaceForge-2.29-BG-EN-ES.apk -o decoded
+          test -f decoded/AndroidManifest.xml
+          test -s decoded/assets/faceforge-localization.properties
+
+      - name: Apply reviewed translations only (do not alter Telegram or package identifiers)
+        run: |
+          python scripts/apply_approved_corrections.py decoded
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          manifest = Path("decoded/AndroidManifest.xml").read_text(encoding="utf-8")
+          m = re.search(r'package="([^"]+)"', manifest)
+          if not m or m.group(1) != "ru.sheriff79.faceforge":
+              raise SystemExit("Unexpected package ID; refusing to build")
+          print("Package ID preserved:", m.group(1))
+          PY
+
+      - name: Rebuild APK
+        run: |
+          java -jar apktool.jar b decoded -o FaceForge-GZ-Build239-unsigned.apk --use-aapt2
+          unzip -t FaceForge-GZ-Build239-unsigned.apk
+
+      - name: Align and sign candidate APK
+        run: |
+          KEYSTORE_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v -keystore faceforge-build239.jks \
+            -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" \
+            -alias faceforge-build239 -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Georgi Zahariev, O=FaceForge GZ, C=BG"
+          zipalign -f -p 4 FaceForge-GZ-Build239-unsigned.apk FaceForge-GZ-Build239-aligned.apk
+          apksigner sign --ks faceforge-build239.jks --ks-key-alias faceforge-build239 \
+            --ks-pass "pass:$KEYSTORE_PASS" --key-pass "pass:$KEYSTORE_PASS" \
+            --out FaceForge-GZ-Build239.apk FaceForge-GZ-Build239-aligned.apk
+          apksigner verify --verbose FaceForge-GZ-Build239.apk
+          aapt dump badging FaceForge-GZ-Build239.apk | head -20
+
+      - name: Upload candidate APK and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-GZ-Build239-candidate
+          path: |
+            FaceForge-GZ-Build239.apk
+            source-apk-sha256.txt
+          if-no-files-found: error
+          retention-days: 30
