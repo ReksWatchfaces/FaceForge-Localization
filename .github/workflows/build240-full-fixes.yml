@@ -7,6 +7,7 @@ on:
       - '.github/workflows/build240-full-fixes.yml'
       - 'localization/LocaleTranslator.java'
       - 'scripts/apply_approved_corrections.py'
+      - 'build240-trigger.txt'
   workflow_dispatch:
 
 permissions:
@@ -75,18 +76,31 @@ jobs:
           s = p.read_text(encoding="utf-8")
           # The TextTokens picker used to throw NoSuchElementException if a stored
           # selection no longer matched a group. Return Unit instead of crashing.
-          pattern = re.compile(
-              r'(?m)^(\s*)new-instance (v\d+), Ljava/util/NoSuchElementException;\n'
-              r'\s*const-string (v\d+), "[^"\n]*"\n'
-              r'\s*invoke-direct \{\2, \3\}, Ljava/util/NoSuchElementException;-><init>\(Ljava/lang/String;\)V\n'
-              r'\s*throw \2\s*$'
-          )
-          matches = list(pattern.finditer(s))
-          if len(matches) != 1:
-              raise SystemExit(f"Expected exactly one unsafe token-group throw, found {len(matches)}")
-          indent, register = matches[0].group(1), matches[0].group(2)
-          replacement = indent + "sget-object " + register + ", Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;\n" + indent + "return-object " + register
-          s = pattern.sub(replacement, s, count=1)
+          lines = s.splitlines()
+          candidates = []
+          for i, line in enumerate(lines):
+              m = re.search(r'new-instance (v\\d+), Ljava/util/NoSuchElementException;', line)
+              if not m:
+                  continue
+              register = m.group(1)
+              for j in range(i+1, min(i+14, len(lines))):
+                  if re.search(r'\\bthrow ' + re.escape(register) + r'\\s*$', lines[j]):
+                      candidates.append((i,j,register))
+                      break
+          if len(candidates) != 1:
+              context = []
+              for i,line in enumerate(lines):
+                  if "NoSuchElementException" in line or "throw " in line:
+                      context.extend(lines[max(0,i-2):min(len(lines),i+5)])
+              print("\\n".join(context))
+              raise SystemExit(f"Expected one NoSuchElementException throw block, found {len(candidates)}")
+          first,last,register = candidates[0]
+          indent = re.match(r'\\s*', lines[first]).group(0)
+          lines[first:last+1] = [
+              indent + "sget-object " + register + ", Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;",
+              indent + "return-object " + register
+          ]
+          s = "\\n".join(lines) + "\\n"
           p.write_text(s, encoding="utf-8")
           print("Patched stale TextTokens selection to a safe no-op.")
           PY
