@@ -333,12 +333,6 @@ public final class LocaleTranslator {
                     }).create();
                 chooser.setOnShowListener(ignored -> {
                     if (chooser.getWindow() != null) chooser.getWindow().setBackgroundDrawable(roundButton());
-                    TextView heading = chooser.findViewById(android.R.id.alertTitle);
-                    if (heading != null) {
-                        heading.setTextColor(Color.WHITE);
-                        heading.setTextSize(20);
-                        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-                    }
                     android.widget.ListView options = chooser.getListView();
                     options.setBackgroundColor(PANEL);
                     options.setDivider(new android.graphics.drawable.ColorDrawable(Color.rgb(42, 68, 94)));
