@@ -1,0 +1,150 @@
+name: FaceForge GZ Build 240 full corrections
+
+on:
+  push:
+    branches: [faceforge-gz-build240]
+    paths:
+      - '.github/workflows/build240-full-fixes.yml'
+      - 'localization/LocaleTranslator.java'
+      - 'scripts/apply_approved_corrections.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: faceforge-gz-build240
+  cancel-in-progress: false
+
+env:
+  ANDROID_HOME: /usr/local/lib/android/sdk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download already translated Build 238 APK
+        uses: actions/download-artifact@v4
+        with:
+          name: FaceForge-2.29-BG-EN-ES
+          run-id: 53180693651
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: source
+
+      - name: Verify source APK
+        run: |
+          set -euxo pipefail
+          test -s source/FaceForge-2.29-BG-EN-ES.apk
+          unzip -t source/FaceForge-2.29-BG-EN-ES.apk
+          sha256sum source/FaceForge-2.29-BG-EN-ES.apk | tee source-apk-sha256.txt
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK tools
+        run: |
+          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -1)"
+          test -n "$SDKMANAGER"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          yes | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Decode translated APK
+        run: |
+          curl -fL --retry 4 https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar -o apktool.jar
+          java -jar apktool.jar d -f source/FaceForge-2.29-BG-EN-ES.apk -o decoded
+          test -f decoded/AndroidManifest.xml
+          grep -q 'package="ru.sheriff79.faceforge"' decoded/AndroidManifest.xml
+          test -f decoded/smali_classes2/ru/sheriff79/faceforge/ui/EditorPanelsKt\$\$ExternalSyntheticLambda297.smali
+          test -f decoded/smali_classes4/ru/sheriff79/faceforge/LocaleTranslator.smali
+
+      - name: Guard editor against missing token-group selection
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p = Path("decoded/smali_classes2/ru/sheriff79/faceforge/ui/EditorPanelsKt$$ExternalSyntheticLambda297.smali")
+          s = p.read_text(encoding="utf-8")
+          # The TextTokens picker used to throw NoSuchElementException if a stored
+          # selection no longer matched a group. Return Unit instead of crashing.
+          pattern = re.compile(
+              r'(?m)^(\s*)new-instance (v\d+), Ljava/util/NoSuchElementException;\n'
+              r'\s*const-string (v\d+), "[^"\n]*"\n'
+              r'\s*invoke-direct \{\2, \3\}, Ljava/util/NoSuchElementException;-><init>\(Ljava/lang/String;\)V\n'
+              r'\s*throw \2\s*$'
+          )
+          matches = list(pattern.finditer(s))
+          if len(matches) != 1:
+              raise SystemExit(f"Expected exactly one unsafe token-group throw, found {len(matches)}")
+          indent, register = matches[0].group(1), matches[0].group(2)
+          replacement = indent + "sget-object " + register + ", Lkotlin/Unit;->INSTANCE:Lkotlin/Unit;\n" + indent + "return-object " + register
+          s = pattern.sub(replacement, s, count=1)
+          p.write_text(s, encoding="utf-8")
+          print("Patched stale TextTokens selection to a safe no-op.")
+          PY
+
+      - name: Replace runtime translator with corrected version
+        run: |
+          set -euxo pipefail
+          # Remove the old helper DEX from Apktool's decoded tree; it is recompiled
+          # from the reviewed Java source below.
+          rm -rf decoded/smali_classes4
+          mkdir -p helper-classes helper-dex
+          javac -source 8 -target 8 \
+            -classpath "$ANDROID_HOME/platforms/android-35/android.jar" \
+            -d helper-classes localization/LocaleTranslator.java
+          mapfile -t HELPER_CLASSES < <(find helper-classes -type f -name '*.class' -print)
+          test "${#HELPER_CLASSES[@]}" -ge 3
+          "$ANDROID_HOME/build-tools/35.0.0/d8" --min-api 26 \
+            --lib "$ANDROID_HOME/platforms/android-35/android.jar" \
+            --output helper-dex "${HELPER_CLASSES[@]}"
+          test -s helper-dex/classes.dex
+          "$ANDROID_HOME/build-tools/35.0.0/dexdump" -f helper-dex/classes.dex > helper-dexdump.txt
+          grep -q 'LocaleTranslator' helper-dexdump.txt
+          grep -q 'LocaleTranslator\$FlagFrame' helper-dexdump.txt
+
+      - name: Rebuild APK and inject updated helper
+        run: |
+          set -euxo pipefail
+          java -jar apktool.jar b decoded -o FaceForge-GZ-Build240-unsigned.apk --use-aapt2
+          mkdir -p helper-inject
+          cp helper-dex/classes.dex helper-inject/classes4.dex
+          (cd helper-inject && zip -q ../FaceForge-GZ-Build240-unsigned.apk classes4.dex)
+          unzip -t FaceForge-GZ-Build240-unsigned.apk
+          unzip -l FaceForge-GZ-Build240-unsigned.apk | grep 'classes4.dex'
+
+      - name: Verify package and signing
+        run: |
+          set -euxo pipefail
+          aapt dump badging FaceForge-GZ-Build240-unsigned.apk | grep -q "package: name='ru.sheriff79.faceforge'"
+          KEYSTORE_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v -keystore faceforge-build240.jks \
+            -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" \
+            -alias faceforge-build240 -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Georgi Zahariev, O=FaceForge GZ, C=BG"
+          zipalign -f -p 4 FaceForge-GZ-Build240-unsigned.apk FaceForge-GZ-Build240-aligned.apk
+          apksigner sign --ks faceforge-build240.jks --ks-key-alias faceforge-build240 \
+            --ks-pass "pass:$KEYSTORE_PASS" --key-pass "pass:$KEYSTORE_PASS" \
+            --out FaceForge-GZ-Build240.apk FaceForge-GZ-Build240-aligned.apk
+          apksigner verify --verbose --print-certs FaceForge-GZ-Build240.apk
+          aapt dump badging FaceForge-GZ-Build240.apk | head -20
+          unzip -t FaceForge-GZ-Build240.apk
+
+      - name: Upload Build 240 APK and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaceForge-GZ-Build240-full-fixes
+          path: |
+            FaceForge-GZ-Build240.apk
+            source-apk-sha256.txt
+            helper-dexdump.txt
+          if-no-files-found: error
+          retention-days: 30
