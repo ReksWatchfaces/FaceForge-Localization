@@ -7,6 +7,7 @@ on:
       - '.github/workflows/build239-candidate.yml'
       - 'localization/approved-corrections.csv'
       - 'scripts/apply_approved_corrections.py'
+      - 'build239-trigger.txt'
   workflow_dispatch:
 
 permissions:
