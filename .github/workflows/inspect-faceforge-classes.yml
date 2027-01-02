@@ -70,3 +70,5 @@ jobs:
             decompiled/
           if-no-files-found: error
           retention-days: 14
+
+# Re-run inspection for Build 239 analysis; source archive remains unchanged.
