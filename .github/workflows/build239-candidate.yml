@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: faceforge-gz-build239
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
