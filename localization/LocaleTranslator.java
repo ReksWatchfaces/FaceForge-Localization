@@ -6,8 +6,12 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.Base64;
@@ -82,6 +86,68 @@ public final class LocaleTranslator {
             if ("es".equals(lang)) return "Esfera para Galaxy Watch Ultra";
             return "Galaxy Watch Ultra Watch Face";
         }
+        // Incremental editor-only fixes: preserve the existing catalogue and
+        // translate only the known labels reported as still untranslated.
+        if (normalized.equals("о приложение") || normalized.equals("о приложении")
+                || normalized.equals("about app") || normalized.equals("about application")) {
+            if ("bg".equals(lang)) return "За приложението";
+            if ("es".equals(lang)) return "Acerca de la aplicación";
+            return "About App";
+        }
+        if (normalized.equals("von")) {
+            if ("bg".equals(lang)) return "Фон";
+            if ("es".equals(lang)) return "Fondo";
+            return "Background";
+        }
+        if (normalized.equals("superfat")) {
+            if ("bg".equals(lang)) return "Супер плосък";
+            if ("es".equals(lang)) return "Superplano";
+            return "Superflat";
+        }
+        if (normalized.equals("с sheriff's") || normalized.equals("s sheriff's")) {
+            if ("bg".equals(lang)) return "От Sheriff";
+            if ("es".equals(lang)) return "De Sheriff";
+            return "By Sheriff";
+        }
+        if (normalized.equals("fatty")) {
+            if ("bg".equals(lang)) return "Плътен";
+            if ("es".equals(lang)) return "Grueso";
+            return "Bold";
+        }
+        if (normalized.equals("стрелба") || normalized.equals("стрелци")
+                || normalized.equals("стрелци.") || normalized.equals("стрелки")
+                || normalized.equals("стрелки.") || normalized.equals("analog")) {
+            if ("bg".equals(lang)) return "Аналогов";
+            if ("es".equals(lang)) return "Analógico";
+            return "Analog";
+        }
+        if (normalized.equals("digital") || normalized.equals("цифров")
+                || normalized.equals("цифровой") || normalized.equals("цифров.") ) {
+            if ("bg".equals(lang)) return "Цифров";
+            if ("es".equals(lang)) return "Digital";
+            return "Digital";
+        }
+        // Remaining editor labels reported by Bulgarian users.
+        if (normalized.equals("night")) {
+            if ("bg".equals(lang)) return "Нощен";
+            if ("es".equals(lang)) return "Nocturno";
+            return "Night";
+        }
+        if (normalized.equals("squares")) {
+            if ("bg".equals(lang)) return "Квадрати";
+            if ("es".equals(lang)) return "Cuadrados";
+            return "Squares";
+        }
+        if (normalized.equals("glowing")) {
+            if ("bg".equals(lang)) return "Светещ";
+            if ("es".equals(lang)) return "Brillante";
+            return "Glowing";
+        }
+        if (normalized.equals("капката") || normalized.equals("капля") || normalized.equals("drop")) {
+            if ("bg".equals(lang)) return "Капка";
+            if ("es".equals(lang)) return "Gota";
+            return "Drop";
+        }
         int column = "bg".equals(lang) ? 0 : ("es".equals(lang) ? 2 : 1);
         Properties map = load();
         if (map == null) return source;
@@ -113,6 +179,170 @@ public final class LocaleTranslator {
             root.addView(frame, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         });
+    }
+
+    /** Adds a second, independent flag-colour frame around the home workshop tile. */
+    public static void installWorkshopTileFrame(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> {
+            if (!(decor instanceof ViewGroup)) return;
+            ViewGroup root = (ViewGroup) decor;
+            if (root.findViewWithTag("faceforge-workshop-tile-frame") != null) return;
+            WorkshopTileFrame frame = new WorkshopTileFrame(activity, language());
+            frame.setTag("faceforge-workshop-tile-frame");
+            frame.setClickable(false);
+            frame.setFocusable(false);
+            root.addView(frame, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        });
+    }
+
+    /**
+     * Adds a compact Telegram promo card in the free bottom area of the home screen.
+     * It is anchored above the system navigation bar and does not overlap the workshop/editor tile.
+     * Image assets can replace the localized text content once the three approved images are supplied.
+     */
+    public static void installTelegramPromoBanner(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        final View decor = activity.getWindow().getDecorView();
+        decor.post(() -> {
+            if (!(decor instanceof ViewGroup)) return;
+            ViewGroup root = (ViewGroup) decor;
+            if (root.findViewWithTag("faceforge-telegram-promo-banner") != null) return;
+
+            String lang = language();
+            float d = activity.getResources().getDisplayMetrics().density;
+            FrameLayout host = new FrameLayout(activity);
+            host.setTag("faceforge-telegram-promo-banner");
+            host.setClickable(false);
+            host.setFocusable(false);
+
+            TextView card = new TextView(activity);
+            card.setGravity(Gravity.CENTER);
+            card.setText("bg".equals(lang)
+                ? "FaceForge GZ  •  Общност в Telegram  →"
+                : ("es".equals(lang)
+                    ? "FaceForge GZ  •  Comunidad en Telegram  →"
+                    : "FaceForge GZ  •  Telegram Community  →"));
+            card.setTextColor(Color.WHITE);
+            card.setTextSize(15);
+            card.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            card.setMaxLines(2);
+            card.setPadding((int)(16*d), (int)(12*d), (int)(16*d), (int)(12*d));
+            GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.rgb(238, 92, 48), Color.rgb(116, 67, 220), Color.rgb(49, 87, 190)});
+            bg.setCornerRadius(20*d);
+            bg.setStroke((int)Math.max(1, d), Color.argb(110, 255, 255, 255));
+            card.setBackground(bg);
+            card.setElevation(8*d);
+            card.setClickable(true);
+            card.setFocusable(true);
+            card.setOnClickListener(v -> {
+                try {
+                    activity.startActivity(new android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://t.me/SamsungGalaxywatchBulgaria")));
+                } catch (Exception ignored) {}
+            });
+
+            FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int)(64*d), Gravity.BOTTOM);
+            cardLp.leftMargin = (int)(18*d);
+            cardLp.rightMargin = (int)(18*d);
+            cardLp.bottomMargin = (int)(34*d);
+            host.addView(card, cardLp);
+
+            root.addView(host, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        });
+    }
+
+    private static Rect findWorkshopBounds(AccessibilityNodeInfo node) {
+        if (node == null) return null;
+        CharSequence label = node.getText();
+        if (label == null) label = node.getContentDescription();
+        String value = label == null ? "" : label.toString().toLowerCase(Locale.ROOT);
+        if (value.contains("работилница за циферблати") ||
+            value.contains("watchface workshop") || value.contains("watch face workshop") ||
+            value.contains("taller de esferas") || value.contains("мастерская циферблатов")) {
+            AccessibilityNodeInfo parent = node.getParent();
+            Rect bounds = new Rect();
+            (parent != null ? parent : node).getBoundsInScreen(bounds);
+            if (parent != null) parent.recycle();
+            if (bounds.width() > 0 && bounds.height() > 0) return bounds;
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            Rect found = findWorkshopBounds(child);
+            if (child != null) child.recycle();
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static final class WorkshopTileFrame extends View {
+        private final String lang;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int[] colors;
+        WorkshopTileFrame(Context context, String language) {
+            super(context);
+            lang = language;
+            colors = "bg".equals(lang)
+                ? new int[]{Color.rgb(0, 210, 105), Color.WHITE, Color.rgb(220, 25, 45)}
+                : ("es".equals(lang)
+                    ? new int[]{Color.rgb(205, 20, 35), Color.rgb(255, 205, 20), Color.rgb(205, 20, 35)}
+                    : new int[]{Color.rgb(20, 95, 235), Color.WHITE, Color.rgb(225, 25, 45)});
+            setWillNotDraw(false);
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            AccessibilityNodeInfo info = null;
+            try {
+                info = getRootView().createAccessibilityNodeInfo();
+                Rect bounds = findWorkshopBounds(info);
+                if (bounds == null) return;
+                int[] location = new int[2];
+                getLocationOnScreen(location);
+                float density = getResources().getDisplayMetrics().density;
+                float inset = 7 * density;
+                float left = bounds.left - location[0] - inset;
+                float top = bounds.top - location[1] - inset;
+                float right = bounds.right - location[0] + inset;
+                float bottom = bounds.bottom - location[1] + inset;
+                if (right <= left || bottom <= top) return;
+                float radius = 25 * density;
+                float stroke = 3.2f * density;
+                LinearGradient gradient = new LinearGradient(left, top, right, bottom,
+                    new int[]{colors[0], colors[1], colors[2]}, null, Shader.TileMode.CLAMP);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setShader(gradient);
+                paint.setStrokeWidth(stroke * 4.2f);
+                paint.setColor(Color.WHITE);
+                paint.setShadowLayer(18 * density, 0, 0, colors[0]);
+                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
+                paint.clearShadowLayer();
+                paint.setStrokeWidth(stroke * 2.0f);
+                paint.setShadowLayer(12 * density, 0, 0, colors[2]);
+                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
+                paint.clearShadowLayer();
+                paint.setStrokeWidth(stroke);
+                canvas.drawRoundRect(left, top, right, bottom, radius, radius, paint);
+                paint.setShader(null);
+                paint.setColor(Color.WHITE);
+                paint.setStrokeWidth(Math.max(1f, density));
+                paint.setAlpha(190);
+                canvas.drawRoundRect(left + stroke * 1.8f, top + stroke * 1.8f,
+                    right - stroke * 1.8f, bottom - stroke * 1.8f,
+                    Math.max(0, radius - stroke), Math.max(0, radius - stroke), paint);
+                paint.setAlpha(255);
+            } catch (Exception ignored) {
+            } finally {
+                if (info != null) info.recycle();
+            }
+        }
     }
 
     /** Shows the approved localized translator-credit dialog once after installation. */
