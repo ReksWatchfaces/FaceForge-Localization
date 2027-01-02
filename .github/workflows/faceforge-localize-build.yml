@@ -59,6 +59,48 @@ jobs:
           test -f decoded/AndroidManifest.xml
           test -d decoded/smali_classes2/ru/sheriff79/faceforge/ui
 
+
+      - name: Localize launcher app name for device language
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("decoded/AndroidManifest.xml")
+          source = manifest.read_text(encoding="utf-8")
+          match = re.search(r'<application\b[^>]*>', source)
+          if not match:
+              raise SystemExit("Android application element not found")
+          tag = match.group(0)
+          label = re.search(r'android:label="@string/([^"]+)"', tag)
+          key = label.group(1) if label else "app_name"
+          if label:
+              tag = re.sub(r'android:label="@string/[^"]+"', 'android:label="@string/{}"'.format(key), tag, count=1)
+          elif re.search(r'android:label="[^"]+"', tag):
+              tag = re.sub(r'android:label="[^"]+"', 'android:label="@string/{}"'.format(key), tag, count=1)
+          else:
+              tag = tag[:-1] + ' android:label="@string/{}">'.format(key)
+          source = source[:match.start()] + tag + source[match.end():]
+          manifest.write_text(source, encoding="utf-8")
+          values = {
+              "values": "Watch Face Workshop",
+              "values-bg": "Майсторска работилница за циферблати",
+              "values-es": "Taller de esferas",
+          }
+          for folder, title in values.items():
+              directory = Path("decoded/res") / folder
+              directory.mkdir(parents=True, exist_ok=True)
+              strings = directory / "strings.xml"
+              xml = strings.read_text(encoding="utf-8") if strings.exists() else '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+              element = '<string name="{}">{}</string>'.format(key, title)
+              pattern = r'<string\s+name="{}"[^>]*>.*?</string>'.format(re.escape(key))
+              if re.search(pattern, xml, flags=re.S):
+                  xml = re.sub(pattern, element, xml, count=1, flags=re.S)
+              else:
+                  xml = xml.replace("</resources>", "    {}\n</resources>".format(element))
+              strings.write_text(xml, encoding="utf-8")
+          print("Installed localized launcher label resource: {}".format(key))
+          PY
+
       - name: Replace legacy screenshot author tag in APK
         run: |
           python - <<'PY'
