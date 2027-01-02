@@ -71,6 +71,8 @@ public final class LocaleTranslator {
     public static String translate(String source) {
         if (source == null || source.length() == 0) return source;
         String lang = language();
+        String warning = source.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        if (warning.contains("копирование, перевод, изменение и перепаковка") || warning.contains("копирование и размещение приложения на других ресурсах без разрешения") || warning.contains("copying, translating, modifying, and repackaging the application")) return "";
         // Explicit UI labels that are English in the original APK and therefore
         // are not picked up by the Russian-literal localization pass.
         if ("About App".equalsIgnoreCase(source) || "About application".equalsIgnoreCase(source)) {
@@ -311,9 +313,8 @@ public final class LocaleTranslator {
             root.addView(language,lp);
             language.setOnClickListener(v -> {
                 String[] codes={"bg","en","es"};
-                // Localize every option using the PHONE language, not the
-                // currently selected FaceForge language.
-                String phoneLang = phoneUiLanguage();
+                // Keep the menu labels synchronized with the currently selected FaceForge language.
+                String phoneLang = language();
                 String[] labels;
                 if ("en".equals(phoneLang)) {
                     labels = new String[]{"🇧🇬  Bulgarian","🇬🇧  English","🇪🇸  Spanish"};
@@ -660,9 +661,9 @@ public final class LocaleTranslator {
 
     public static String authorCredit() {
         String lang = language();
-        if ("bg".equals(lang)) return "Превод: Георги Захариев 🇧🇬";
-        if ("es".equals(lang)) return "Traducido por Georgi Zahariev 🇪🇸";
-        return "Translated by Georgi Zahariev 🇬🇧";
+        if ("bg".equals(lang)) return "Превод и локализация: Георги Захариев 🇧🇬";
+        if ("es".equals(lang)) return "Traducción y localización: Georgi Zahariev 🇪🇸";
+        return "Translated & localized by Georgi Zahariev 🇬🇧";
     }
 
     private static Properties load() {
